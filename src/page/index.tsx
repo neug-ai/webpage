@@ -21,7 +21,8 @@ function Homepage({ locale }: { locale: HomeLocale }) {
   const home = `${prefix}/`;
   const docs = `${prefix}/docs/overview/introduction/`;
   const blog = `${prefix}/blog/`;
-  const start = `${prefix}/docs/getting_started/getting_started/`;
+  const install = `${prefix}/docs/installation/installation/`;
+  const cQuickStart = `${prefix}/docs/reference/c_api/#${locale === "zh" ? "快速开始" : "quick-start"}`;
   const algorithms = `${prefix}/docs/extensions/load_gds/`;
   const benchmark = `${prefix}/docs/tutorials/benchmark-neug-dual-mode/`;
 
@@ -38,12 +39,12 @@ function Homepage({ locale }: { locale: HomeLocale }) {
             <h2>{copy.hero.title[0]}<span>{copy.hero.title[1]}</span>{copy.hero.title[2]}</h2>
             <p>{copy.hero.body}</p>
             <div className="np-actions">
-              <Link className="np-action primary" href={start}>{copy.hero.start}<ArrowRight aria-hidden="true" /></Link>
+              <Link className="np-action primary" href={install}>{copy.hero.start}<ArrowRight aria-hidden="true" /></Link>
               <Link className="np-action np-resource-action" href={docs}><FileText aria-hidden="true" /><span>{copy.hero.docs}</span></Link>
               <Link className="np-action np-resource-action" href={blog}><PenLine aria-hidden="true" /><span>{copy.hero.blog}</span></Link>
               <a className="np-action np-resource-action" href="https://x.com/graphscope2021" target="_blank" rel="noreferrer"><XLogo /><span>{locale === "zh" ? "关注我们" : "Follow us"}</span></a>
             </div>
-            <div className="np-runtimes"><span>Python</span><i /><span>Node.js</span><i /><span>CLI</span></div>
+            <div className="np-runtimes"><span>Python</span><i /><span>Node.js</span><i /><span>CLI</span><i /><span>C / FFI</span></div>
           </div>
         </section>
 
@@ -89,17 +90,30 @@ function Homepage({ locale }: { locale: HomeLocale }) {
         <section className="np-section np-quickstart" id="quick-start">
           <div className="np-shell">
             <div className="np-quickstart-layout">
-              <div className="np-quickstart-copy"><div className="np-section-label">{copy.quick.label}</div><h3>{copy.quick.title}</h3><p>{copy.quick.body}</p></div>
+              <div className="np-quickstart-copy">
+                <div className="np-section-label">{copy.quick.label}</div>
+                <h3>{copy.quick.title}</h3>
+                <p>{copy.quick.body}</p>
+                <Link className="np-quickstart-link" href={cQuickStart}>
+                  {copy.quick.cQuickStart}<ArrowRight aria-hidden="true" />
+                </Link>
+              </div>
               <QuickStart locale={locale} />
             </div>
             <div className="np-compatibility">
               <strong>{copy.quick.compatibility}</strong>
-              <dl>{copy.quick.groups.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
+              <dl>
+                {copy.quick.groups.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
+                <div>
+                  <dt>{copy.quick.architectures[0]}</dt>
+                  <dd><Link href={install}>{copy.quick.architectures[1]}</Link></dd>
+                </div>
+              </dl>
             </div>
           </div>
         </section>
 
-        <section className="np-close"><div className="np-shell"><div><h3>{copy.close[0]}</h3><p>{copy.close[1]}</p></div><div className="np-actions"><Link className="np-action primary" href={start}>{copy.hero.start}</Link><a className="np-action" href="https://github.com/alibaba/neug">GitHub</a></div></div></section>
+        <section className="np-close"><div className="np-shell"><div><h3>{copy.close[0]}</h3><p>{copy.close[1]}</p></div><div className="np-actions"><Link className="np-action primary" href={install}>{copy.hero.start}</Link><a className="np-action" href="https://github.com/alibaba/neug">GitHub</a></div></div></section>
       </main>
       <footer className="np-footer"><div className="np-shell"><span className="np-footer-brand"><Link href={home} aria-label="NeuG home"><NeuGLogo height={22} /></Link><span>{copy.footer}</span></span><span><a href="https://github.com/alibaba/neug" target="_blank" rel="noreferrer">GitHub</a><i>Apache 2.0</i></span></div></footer>
     </div>
