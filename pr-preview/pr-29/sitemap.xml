@@ -372,9 +372,30 @@
 <priority>0.7</priority>
 </url>
 <url>
+<loc>https://neug.io/docs/reference/c_api/connection</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/reference/c_api/connection" />
+<xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/reference/c_api/connection" />
+<changefreq>monthly</changefreq>
+<priority>0.7</priority>
+</url>
+<url>
+<loc>https://neug.io/docs/reference/c_api/database</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/reference/c_api/database" />
+<xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/reference/c_api/database" />
+<changefreq>monthly</changefreq>
+<priority>0.7</priority>
+</url>
+<url>
 <loc>https://neug.io/docs/reference/c_api</loc>
 <xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/reference/c_api" />
 <xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/reference/c_api" />
+<changefreq>monthly</changefreq>
+<priority>0.7</priority>
+</url>
+<url>
+<loc>https://neug.io/docs/reference/c_api/query_result</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/reference/c_api/query_result" />
+<xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/reference/c_api/query_result" />
 <changefreq>monthly</changefreq>
 <priority>0.7</priority>
 </url>
@@ -1101,9 +1122,30 @@
 <priority>0.7</priority>
 </url>
 <url>
+<loc>https://neug.io/zh/docs/reference/c_api/connection</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/reference/c_api/connection" />
+<xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/reference/c_api/connection" />
+<changefreq>monthly</changefreq>
+<priority>0.7</priority>
+</url>
+<url>
+<loc>https://neug.io/zh/docs/reference/c_api/database</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/reference/c_api/database" />
+<xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/reference/c_api/database" />
+<changefreq>monthly</changefreq>
+<priority>0.7</priority>
+</url>
+<url>
 <loc>https://neug.io/zh/docs/reference/c_api</loc>
 <xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/reference/c_api" />
 <xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/reference/c_api" />
+<changefreq>monthly</changefreq>
+<priority>0.7</priority>
+</url>
+<url>
+<loc>https://neug.io/zh/docs/reference/c_api/query_result</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/reference/c_api/query_result" />
+<xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/reference/c_api/query_result" />
 <changefreq>monthly</changefreq>
 <priority>0.7</priority>
 </url>
