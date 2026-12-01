@@ -163,6 +163,13 @@ cmake --install build   # 可选：安装到系统
 
 更多 CMake 选项请参阅 `CMakeLists.txt` 文件。
 
+在配置应用时，将 `CMAKE_PREFIX_PATH` 设为 NeuG 的安装前缀。在应用的 `CMakeLists.txt` 中使用 NeuG 导出的构建目标。
+
+```cmake
+find_package(neug REQUIRED)
+target_link_libraries(my_app PRIVATE neug::neug)
+```
+
 #### 构建选项
 
 您可以通过设置以下环境变量来自定义构建过程：
@@ -197,6 +204,22 @@ EXTRA_CMAKE_FLAGS="-DNEUG_LITE=ON" make cpp-build
 轻量版构建最大限度地减少了 NeuG 的外部依赖，使其更易于在不同环境（包括移动平台）中使用。它移除了核心对 OpenSSL 的依赖，并禁用了 HTTP 服务器支持和动态扩展加载。
 
 要恢复完整构建，请设置 `NEUG_LITE=OFF`，并在需要时重新启用 `BUILD_HTTP_SERVER=ON`。
+
+##### 构建独立的 Lite C API 安装包
+
+当 `BUILD_COMPILER=ON` 时，标准版和 Lite 版的源码构建都包含 C API。安装后，独立示例位于 `<prefix>/share/neug/examples/c`。配置示例时，将 `CMAKE_PREFIX_PATH` 设为 NeuG 的安装前缀。
+
+从仓库根目录执行以下命令，可以生成与预构建 Lite C API 发布包布局相同的安装包。脚本面向当前平台构建，并将通过验证的归档及其校验文件写入 `build/c-api-dist/`。
+
+```sh
+python3 scripts/package_c_api.py build --build-dir build/c-api-lite --jobs 2
+```
+
+请使用 Python 3、CMake 和本机工具链。Linux 使用 GCC 和 binutils，macOS 使用 Xcode Command Line Tools，Windows 使用带 Ninja 的 MSVC 开发者终端。验证归档时，将其 `.tar.gz.sha256` 文件放在同一目录，再运行以下命令。验证过程会构建和运行自带的 C 和 C++ 示例，检查事务和跨进程持久化。
+
+```sh
+python3 scripts/package_c_api.py verify /path/to/package.tar.gz
+```
 
 #### 调试
 
