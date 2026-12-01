@@ -57,14 +57,15 @@ def __init__(db_path: str = None,
              max_thread_num: int = 0,
              checkpoint_on_close: bool = True,
              buffer_strategy: str = "M_FULL",
-             auto_load_extension: bool = False)
+             auto_load_extension: bool = False,
+             wal_sync_mode: str = "STANDARD")
 ```
 
 打开数据库。
 
 - **参数：**
   - `db_path` (str)
-    数据库文件的路径。必填。如果设置为空字符串，数据库将以内存模式打开。
+    数据库文件路径。必填。如果设置为空字符串，数据库将以内存模式打开。
     请注意，在内存模式下，数据库不会持久化到磁盘，程序退出时所有数据都将丢失。在这种情况下，db_path 不应包含任何非法字符。
   - `mode` (str)
     打开数据库的模式。只读：'r'、'read'、'read-only'、'read_only'。
@@ -74,17 +75,21 @@ def __init__(db_path: str = None,
 
     嵌入式（AP）查询当前是单线程的；使用此设置实现查询内并行是未来的工作。
 
-    在 TP 模式下，它是默认的服务执行槽容量。显式设置更小的
+    在 TP 模式下，它是默认的服务执行槽容量。显式设置较小的
     ``serve(thread_num=...)`` 会减少服务本地池的大小。
   - `checkpoint_on_close` (bool)
     是否在关闭数据库时自动创建检查点。默认为 True。
-    如果为 False，则在关闭数据库时不会自动创建检查点。
+    如果为 False，则关闭数据库时不会自动创建检查点。
+  - `wal_sync_mode` (str)
+    STANDARD（默认）或 FULL，不区分大小写。设置此数据库的 WAL 同步
+    策略，包括服务写入。每次打开时指定。
+    参见 [WAL 同步策略](../../transaction/checkpoint.md#wal-synchronization-policy)。
   - `buffer_strategy` (str)
     数据库使用的缓冲策略，可以是 'InMemory'（或 'M_FULL'）、'SyncToFile'（或 'M_LAZY'）
     或 'HugePagePreferred'（或 'M_HUGE'）。默认为 'M_FULL'。此设置控制图数据如何
     加载到内存中；它不影响持久性。
     - 'InMemory' / 'M_FULL'：完全在内存中打开数据库。
-    - 'SyncToFile' / 'M_LAZY'：按需加载数据库页，适用于无法完全装入内存的数据库。
+    - 'SyncToFile' / 'M_LAZY'：按需加载数据库页面，适用于不适合放入内存的数据库。
     - 'HugePagePreferred' / 'M_HUGE'：与 'InMemory' 类似，但在可用时优先使用大页。
 
   - `auto_load_extension` (bool)
@@ -94,19 +99,19 @@ def __init__(db_path: str = None,
     加载禁用；将选项设置为 `True` 以启用它。
 
     启用后，NeuG 会扫描 `<extension home>/extension` 的直接子目录以查找 `<name>/lib<name>.neug_extension`，
-    而无需安装或下载包。
+    而不安装或下载包。
 
-    如果目录缺失或加载失败，会记录 ERROR 日志但不会中断数据库
-    打开过程，并且仍会尝试加载其他扩展。空目录不执行任何操作。
-    普通的数据库/索引打开错误保留其原有行为。该选项支持
+    缺少目录或加载失败会记录 ERROR 而不会中断数据库
+    打开，并且仍会尝试其他扩展。空目录无操作。
+    普通的数据库/索引打开错误保留其行为。该选项支持
     只读、读写和内存数据库。只读数据库仍然拒绝
-    手动的 `LOAD` 请求，因此当它们的索引需要扩展时，请在打开时启用此选项。
-    每次打开时都需传递此参数；它不会持久化在检查点中。
+    手动 `LOAD` 请求，因此当其索引需要扩展时，请在打开时启用此选项。
+    每次打开时传递；它不会持久化在检查点中。
     使用 `False` 时，此数据库不会启动扩展加载。
 
-- **异常：**
+- **抛出：**
   - **TypeError**
-    如果 auto_load_extension 不是布尔值。
+    如果 auto_load_extension 不是 bool 类型。
   - **RuntimeError**
     如果数据库文件不存在或模式无效。
   - **ValueError**

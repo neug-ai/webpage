@@ -136,3 +136,23 @@ session.close()
 
 有关磁盘布局、AP/TP 协调、检查点发布、垃圾回收以及旧格式迁移，请参阅
 [事务模型](transaction_model.md)。
+
+## WAL 同步策略
+
+在打开数据库时选择 `wal_sync_mode`：
+
+```python
+import neug
+
+db = neug.Database("/path/to/database", wal_sync_mode="STANDARD")
+# For stronger power-loss protection on supported macOS storage:
+# db = neug.Database("/path/to/database", wal_sync_mode="FULL")
+```
+
+- `STANDARD`（默认）：提供标准的持久化提交保护，并在 macOS 上具有更低的写入延迟。
+- `FULL`：在支持的 macOS 存储上提供更强的断电保护，但可能导致更高的写入延迟。如果存储不支持此保护，NeuG 将回退到 `STANDARD`。
+- 在 Linux 和 Windows 上，这两种模式的行为相同。
+
+两种模式都会同步已提交的 WAL 写入。macOS 上的 `STANDARD` 不提供 `FULL` 的额外断电保护。默认值已从之前更强的 macOS 行为更改；如需保留该行为，请在支持的情况下选择 `FULL`。值不区分大小写：例如，`standard`、`Standard` 和 `STANDARD` 会选择相同的模式。
+
+该设置适用于该数据库的所有嵌入式和服务写入。请在每次打开时指定；它不会随数据库保存。它不会更改检查点设置，也不会使内存数据库变为持久化。
