@@ -296,30 +296,28 @@ export function QuickStart({ locale }: { locale: HomeLocale }) {
 
 function CodeExample({ tab }: { tab: CodeTab }) {
   if (tab === "python") return <code>
-    <span className="np-code-prompt">$</span> pip install <span className="np-code-name">neug</span>{"\n\n"}
+    <span className="np-code-prompt">$</span> python3 -m pip install <span className="np-code-name">neug</span>{"\n\n"}
     <span className="np-code-keyword">import</span> neug{"\n\n"}
     db = neug.<span className="np-code-function">Database</span>(<span className="np-code-string">&quot;&quot;</span>){"\n"}
     conn = db.<span className="np-code-function">connect</span>(){"\n\n"}
-    result = conn.<span className="np-code-function">execute</span>(<span className="np-code-string">&quot;&quot;&quot;</span>{"\n  "}
-    <span className="np-code-query">MATCH</span> (n) <span className="np-code-query">RETURN</span> n <span className="np-code-query">LIMIT</span> <span className="np-code-number">10</span>{"\n"}
-    <span className="np-code-string">&quot;&quot;&quot;</span>)
+    result = conn.<span className="np-code-function">execute</span>(<span className="np-code-string">&quot;RETURN 42 AS answer&quot;</span>){"\n"}
+    <span className="np-code-function">print</span>(next(result)[0])
   </code>;
 
   if (tab === "node") return <code>
-    <span className="np-code-prompt">$</span> npm install <span className="np-code-name">@graphscope-neug/neug</span>{"\n\n"}
-    <span className="np-code-keyword">const</span> {"{ "}<span className="np-code-name">Database</span>{" }"} = <span className="np-code-function">require</span>({"\n  "}
-    <span className="np-code-string">&quot;@graphscope-neug/neug&quot;</span>{"\n"}){"\n\n"}
+    <span className="np-code-prompt">$</span> npm install <span className="np-code-name">@neug-ai/neug</span>{"\n\n"}
+    <span className="np-code-keyword">const</span> {"{ "}<span className="np-code-name">Database</span>{" }"} = <span className="np-code-function">require</span>(
+    <span className="np-code-string">&quot;@neug-ai/neug&quot;</span>){"\n\n"}
     <span className="np-code-keyword">const</span> db = <span className="np-code-keyword">new</span> <span className="np-code-function">Database</span>({"{"}{"\n  "}
     databasePath: <span className="np-code-string">&quot;&quot;</span>, mode: <span className="np-code-string">&quot;w&quot;</span>{"\n"}{"}"}){"\n"}
-    db.<span className="np-code-function">connect</span>().<span className="np-code-function">execute</span>({"\n  "}
-    <span className="np-code-string">&quot;<span className="np-code-query">MATCH</span> (n) <span className="np-code-query">RETURN</span> n <span className="np-code-query">LIMIT</span> 10&quot;</span>{"\n"})
+    <span className="np-code-keyword">const</span> conn = db.<span className="np-code-function">connect</span>(){"\n"}
+    <span className="np-code-keyword">const</span> result = conn.<span className="np-code-function">execute</span>(<span className="np-code-string">&quot;RETURN 42 AS answer&quot;</span>){"\n"}
+    console.<span className="np-code-function">log</span>(String(result.getNext()[0]))
   </code>;
 
   return <code>
-    <span className="np-code-prompt">$</span> pip install <span className="np-code-name">neug</span>{"\n\n"}
-    <span className="np-code-prompt">$</span> neug-cli open <span className="np-code-string">./my_graph_db</span>{"\n\n"}
-    <span className="np-code-name">NeuG&gt;</span> <span className="np-code-query">MATCH</span> (n){"\n      "}
-    <span className="np-code-query">RETURN</span> n{"\n      "}
-    <span className="np-code-query">LIMIT</span> <span className="np-code-number">10</span>;
+    <span className="np-code-prompt">$</span> python3 -m pip install <span className="np-code-name">neug</span>{"\n"}
+    <span className="np-code-prompt">$</span> neug-cli open{"\n\n"}
+    <span className="np-code-name">neug &gt;</span> <span className="np-code-query">RETURN</span> <span className="np-code-number">42</span> <span className="np-code-query">AS</span> answer;
   </code>;
 }
