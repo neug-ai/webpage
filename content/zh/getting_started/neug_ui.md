@@ -63,15 +63,12 @@ GET /schema
 
 #### 查询执行端点
 ```http
-POST /cypher
+POST /cypherv2
 Content-Type: text/plain
 
-{
-    "query": "MATCH (n) RETURN n LIMIT 10",
-    "format": "json"
-}
+MATCH (n) RETURN n LIMIT 10
 ```
-执行 Cypher 查询并以 JSON 格式返回结果。
+请求体是原始 Cypher 查询文本（非 JSON）。执行查询并以 JSON 负载形式返回结果。
 
 ## 故障排除
 

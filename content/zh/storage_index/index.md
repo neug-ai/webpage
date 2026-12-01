@@ -163,6 +163,38 @@ CALL optimize_indexes('hnsw');
 
 因此，读取者无法观察到已提交的图数据与过期的索引数据并存的情形，也无法观察到索引生命周期变更与其关联事务不一致的情形。有关通用 ACID 特性和隔离模型的详细信息，请参阅[事务管理](../transaction/transaction.mdx)。
 
+### 带索引的并发插入
+
+在服务模式下，多个会话可以在带有 HNSW 或 FTS 索引的表中并发创建节点。对于仅追加新数据的查询，请设置 `access_mode="insert"`。NeuG 会自动维护索引，已提交的数据可供后续搜索使用。
+
+为每个写入者使用单独的 `Session` 和不同的主键。例如，给定一个在 `embedding` 上具有活跃 HNSW 索引的 `Entity(id INT64 PRIMARY KEY, embedding FLOAT[3])` 表，以下示例使用了四个并发写入者：
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from neug import Session
+
+def append_vectors(worker_id):
+    session = Session.open("http://localhost:10000")
+    try:
+        for i in range(100):
+            session.execute(
+                "CREATE (:Entity {id: $id, "
+                "embedding: CAST($embedding, 'FLOAT[3]')})",
+                parameters={
+                    "id": worker_id * 100 + i,
+                    "embedding": [float(worker_id), float(i), 1.0],
+                },
+                access_mode="insert",
+            )
+    finally:
+        session.close()
+
+with ThreadPoolExecutor(max_workers=4) as pool:
+    list(pool.map(append_vectors, range(4)))
+```
+
+该示例假设 ID 0–399 未被使用。每个 `CREATE` 独立提交；无需显式事务。相同的会话模式也适用于将文本属性插入到具有 FTS 索引的表中。
+
 ## 持久化与恢复
 
 索引的元数据和数据均随数据库检查点（checkpoint）一同存储。已提交的索引生命周期管理及维护操作也会被记录在预写日志（WAL）中。当数据库重新打开时，NeuG 会恢复该检查点，并重放其后的 WAL 记录，从而使已提交的索引随图数据一同恢复。

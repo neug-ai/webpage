@@ -1,8 +1,8 @@
 {
   "sourceRepository": "alibaba/neug",
-  "commit": "8889e6945aab2cff8fd309ae543ea26ccaf4b580",
-  "version": "v0.3.1",
-  "timestamp": "2026-11-09T06:43:29.457Z",
+  "commit": "ad8f60b172494574a5ed1feb3bf6101e706cffdd",
+  "version": "v0.4.0",
+  "timestamp": "2026-12-01T08:22:09.331Z",
   "files": [
     "_meta.ts",
     "cypher_manual/_meta.ts",
@@ -61,6 +61,11 @@
     "installation/installation.mdx",
     "overview/introduction.md",
     "reference/_meta.ts",
+    "reference/c_api/_meta.ts",
+    "reference/c_api/connection.md",
+    "reference/c_api/database.md",
+    "reference/c_api/index.md",
+    "reference/c_api/query_result.md",
     "reference/cpp_api/_meta.ts",
     "reference/cpp_api/connection.md",
     "reference/cpp_api/index.md",
@@ -100,18 +105,17 @@
   ],
   "assets": [
     "benchmark_latency_log.png",
+    "install-icons.svg",
     "logo-h.png",
     "modern_schema.png"
   ],
   "changedFiles": [
-    "data_io/import_data.md",
-    "extensions/vector_search.md",
+    "development/dev_guide.md",
     "installation/installation.mdx",
-    "reference/cpp_api/neug_db.md",
-    "reference/java_api/index.md",
-    "reference/nodejs_api/database.md",
-    "reference/nodejs_api/index.md",
-    "reference/python_api/database.md",
-    "storage_index/index.md"
+    "reference/c_api/_meta.ts",
+    "reference/c_api/connection.md",
+    "reference/c_api/database.md",
+    "reference/c_api/index.md",
+    "reference/c_api/query_result.md"
   ]
 }

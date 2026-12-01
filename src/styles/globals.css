@@ -501,6 +501,9 @@ html[data-theme-transition] *::after {
 #neug-product-home .np-quickstart-layout { display: grid; grid-template-columns: minmax(280px, .72fr) minmax(0, 1.28fr); gap: 80px; align-items: center; }
 #neug-product-home .np-quickstart-copy { display: grid; align-content: center; }
 #neug-product-home .np-quickstart-copy > p { margin-top: 23px; }
+#neug-product-home .np-quickstart-link { display: inline-flex; align-items: center; gap: 7px; width: fit-content; margin-top: 18px; font-size: 14px; }
+#neug-product-home .np-quickstart-link svg { width: 15px; height: 15px; }
+#neug-product-home .np-quickstart-link, #neug-product-home .np-compatibility dd a { color: var(--np-blue); font-weight: 620; text-decoration: underline; text-underline-offset: 3px; }
 #neug-product-home .np-code-surface { min-width: 0; overflow: hidden; border: 1px solid #283440; border-radius: 14px; background: #10171f; box-shadow: 0 26px 70px rgba(7, 17, 27, .16); }
 #neug-product-home .np-code-toolbar { min-height: 52px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; padding: 0 18px; border-bottom: 1px solid #293441; background: #121b24; }
 #neug-product-home .np-window-dots { display: flex; gap: 6px; }
@@ -526,7 +529,6 @@ html[data-theme-transition] *::after {
 #neug-product-home .np-compatibility dl div { min-width: 0; }
 #neug-product-home .np-compatibility dt { margin-bottom: 9px; color: var(--np-muted); font-size: 10px; font-weight: 720; letter-spacing: .075em; text-transform: uppercase; }
 #neug-product-home .np-compatibility dd { margin: 0; color: var(--np-ink); font-size: 13px; font-weight: 520; line-height: 1.55; }
-#neug-product-home .np-compatibility dd span { display: inline-block; margin-top: 2px; color: var(--np-blue); font-size: 11.5px; font-weight: 600; }
 
 #neug-product-home .np-close { padding: 62px 0; background: var(--np-paper); border-bottom: 1px solid var(--np-line); }
 #neug-product-home .np-close > .np-shell { display: flex; align-items: center; justify-content: space-between; gap: 40px; }

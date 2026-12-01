@@ -117,4 +117,62 @@ RETURN a.name;
 ```
 此查询返回所有不存在 `knows` 关系的 `a.name` 值，等同于 SQL 中的 ANTI_JOIN 语义。
 
-<!-- todo: 尚不支持 where 子查询 -->
+### EXISTS 和 NOT EXISTS 子查询
+
+当子查询找到至少一个匹配行时，`WHERE EXISTS { MATCH ... }` 会保留外部行。当子查询未找到任何匹配行时，`WHERE NOT EXISTS { MATCH ... }` 会保留外部行。多个内部匹配不会导致外部行重复。
+
+相关子查询引用来自外部查询的变量或属性。NeuG 支持属性相等相关性，包括通过 `AND` 连接的多个相等条件，以及与通过 `WITH` 投影的属性进行相等比较。
+
+以下示例使用此小型数据集：
+
+```cypher
+CREATE NODE TABLE Note(id INT64 PRIMARY KEY, text STRING);
+CREATE NODE TABLE Tag(id INT64 PRIMARY KEY, note_id INT64, text STRING);
+CREATE (:Note {id: 0, text: 'a'}), (:Note {id: 1, text: 'b'}),
+       (:Note {id: 2, text: 'c'});
+CREATE (:Tag {id: 0, note_id: 0, text: 'a'}),
+       (:Tag {id: 1, note_id: 0, text: 'a'});
+```
+
+尽管有两个标签匹配，但此查询仅返回 `0`：
+
+```cypher
+MATCH (m:Note)
+WHERE EXISTS {
+    MATCH (t:Tag) WHERE t.note_id = m.id AND t.text = m.text
+}
+RETURN m.id ORDER BY m.id;
+```
+
+取反后的查询返回 `1` 和 `2`：
+
+```cypher
+MATCH (m:Note)
+WHERE NOT EXISTS { MATCH (t:Tag) WHERE t.note_id = m.id }
+RETURN m.id ORDER BY m.id;
+```
+
+投影属性也可以作为相关键。此查询返回 `0`：
+
+```cypher
+MATCH (m:Note) WITH m.id AS mid
+WHERE EXISTS { MATCH (t:Tag) WHERE t.note_id = mid }
+RETURN mid ORDER BY mid;
+```
+
+### 当前子查询限制
+
+上述支持的相等形式并不意味着支持所有 Cypher 子查询。以下形式目前会返回编译错误。在内部谓词示例中，`m` 是外部 `Note`，而 `t` 是内部 `Tag`。
+
+| 不支持的形式 | 示例 |
+| --- | --- |
+| 非相等关联 | 内部 `WHERE t.note_id < m.id` |
+| 通过算术表达式进行关联 | 内部 `WHERE t.note_id = m.id + 1` |
+| 通过字符串谓词进行关联 | 内部 `WHERE t.text STARTS WITH m.text` |
+| 与 `OR` 组合的关联谓词 | 内部 `WHERE t.note_id = m.id OR t.id = 13` |
+| 包含子查询的外部 `OR` | 外部 `WHERE m.id = 0 OR EXISTS { MATCH (t:Tag) WHERE t.note_id = m.id }` |
+| 在 `WITH` 之后与子查询组合的附加谓词 | `WITH m.id AS mid WHERE mid > 0 AND EXISTS { MATCH (t:Tag) WHERE t.note_id = mid }` |
+
+最后两种形式需要布尔子查询结果（在规划器中称为 MARK 连接），目前尚不支持执行。这些限制也适用于相应的 `NOT EXISTS` 形式。直接的 `MATCH ... WHERE` 过滤器可以使用 `AND` 将外部属性谓词与 `EXISTS` 组合，但在 `WITH` 之后立即进行相同的组合尚不支持。
+
+这些是嵌入式模式和服务模式下的查询支持限制；更改客户端或模式不会启用不支持的形式。

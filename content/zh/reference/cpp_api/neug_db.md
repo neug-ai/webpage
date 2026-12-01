@@ -92,9 +92,9 @@ db.Open("/path/to/graph", 8, neug::DBMode::READ_WRITE, "gopt");
 
 使用配置对象打开数据库。
 
-使用 NeugDBConfig 结构打开数据库，该结构提供全面的配置选项。
+使用提供全面配置选项的 NeugDBConfig 结构打开数据库。
 
-**使用示例：** 
+**用法示例：** 
 ```cpp
 neug::NeugDBConfig config;
 config.data_dir = "/path/to/graph";
@@ -102,12 +102,14 @@ config.max_thread_num = 8;
 config.mode = neug::DBMode::READ_WRITE;
 config.memory_level = 1;  // Use memory-mapped virtual memory
 config.auto_load_extension = false;  // Disabled by default
+config.wal_sync_mode = neug::WalSyncMode::STANDARD;  // Default; or FULL
 neug::NeugDB db;
 db.Open(config);
 ```
+有关 `wal_sync_mode` 的含义，请参阅 [WAL 同步策略](../../transaction/checkpoint.md#wal-synchronization-policy)。
 
 - **参数：**
-  - `config`：包含所有数据库设置的配置对象。config.auto_load_extension（布尔值，默认为 false）控制在打开索引之前是否自动加载已安装的扩展。详见 [Python 配置参考](../python_api/database.md)。
+  - `config`：包含所有数据库设置的配置对象。config.auto_load_extension（布尔值，默认为 false）控制在打开索引之前自动加载已安装的扩展。详情请参阅 [Python 配置参考](../python_api/database.md)。
 
 - **返回值：** 如果数据库成功打开则返回 `true`，否则返回 `false`
 

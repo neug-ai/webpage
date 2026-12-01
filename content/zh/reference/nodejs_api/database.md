@@ -61,6 +61,7 @@ constructor(options = {}) {
     checkpointOnClose = true,
     bufferStrategy = 'M_FULL',
     autoLoadExtension = false,
+    walSyncMode = 'STANDARD',
   } = options;
 }
 ```
@@ -71,7 +72,7 @@ constructor(options = {}) {
   - `options`（对象）
     数据库配置选项。
   - `options.databasePath`（字符串 | null）
-    数据库文件的路径。默认为 `null`。如果设置为空字符串（`''`）或 `null`，数据库将以内存模式打开。
+    数据库文件路径。默认为 `null`。如果设置为空字符串（`''`）或 `null`，数据库将以内存模式打开。
     请注意，在内存模式下，数据库不会持久化到磁盘，程序退出时所有数据都将丢失。
     **注意**：`null` 不能与只读模式结合使用；`''`（空字符串）可以。
   - `options.mode`（字符串）
@@ -82,21 +83,28 @@ constructor(options = {}) {
     嵌入式（AP）查询当前是单线程的；使用此设置实现查询内并行是未来的工作。
 
     在 TP 模式下，它是默认的服务执行槽容量。显式设置较小的服务并发数会减少服务本地池。
+  - `options.walSyncMode`（字符串）
+    `STANDARD`（默认）或 `FULL`，不区分大小写。设置数据库 WAL
+    同步策略，例如 `new Database({ databasePath: '/data/graph', walSyncMode: 'FULL' })`。
+    每次打开时指定。参见 [WAL 同步策略](../../transaction/checkpoint.md#wal-synchronization-policy)。
   - `options.checkpointOnClose`（布尔值）
     是否在关闭数据库时自动创建检查点。默认为 true。
     如果为 false，则关闭数据库时不会自动创建检查点。
   - `options.bufferStrategy`（字符串）
     数据库使用的缓冲策略，可以是 'InMemory'（或 'M_FULL'）、'SyncToFile'（或 'M_LAZY'）
     或 'HugePagePreferred'（或 'M_HUGE'）。默认为 'M_FULL'。
-    - 'InMemory' / 'M_FULL'：数据库将完全在内存中打开，更改直到创建检查点后才持久化到磁盘。
-    - 'SyncToFile' / 'M_LAZY'：数据库将按需加载到内存中，适用于无法装入内存的大型数据库。此外，更改直到创建检查点后才持久化到磁盘。
-    - 'HugePagePreferred' / 'M_HUGE'：类似于 'InMemory'，但会尝试使用大页进行内存分配，这可能会提高大型数据库的性能。
+    - 'InMemory' / 'M_FULL'：数据库将完全在内存中打开，更改直到创建检查点后才会
+    持久化到磁盘。
+    - 'SyncToFile' / 'M_LAZY'：数据库将按需加载到内存中，适用于大型数据库
+    无法完全装入内存的情况。此外，更改直到创建检查点后才会持久化到磁盘。
+    - 'HugePagePreferred' / 'M_HUGE'：类似于 'InMemory'，但会尝试使用大页进行内存
+    分配，这可能会提高大型数据库的性能。
 
   - `options.autoLoadExtension`（布尔值，默认 `false`）
-    控制在打开图/索引之前是否自动加载已安装的扩展，
+    控制在打开图/索引之前自动加载已安装的扩展，
     例如 `new Database({ databasePath: '/data/graph', autoLoadExtension: false })`。
     设置为 `true` 以启用它。省略或 `undefined` 使用默认值。
-    请参阅 [auto_load_extension 配置](../python_api/database.md)
+    参见 [auto_load_extension 配置](../python_api/database.md)
     了解目录解析、失败处理和数据库模式行为。
 
 - **抛出：**
@@ -107,7 +115,7 @@ constructor(options = {}) {
   - **Error** (ERR_INVALID_ARGUMENT)
     如果模式不是支持的模式之一。
     如果 maxThreadNum 超过 CPU 核心数。
-    如果在只读模式下打开了内存模式。
+    如果在只读模式下打开内存模式。
   - **Error** (ERR_CONFIG_INVALID)
     如果 maxThreadNum 为负数。
 

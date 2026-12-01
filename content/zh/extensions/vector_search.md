@@ -230,7 +230,8 @@ WITH (
     metric = 'cosine',
     cosine_normalize = true,
     m = 16,
-    ef_construction = 200
+    ef_construction = 200,
+    concurrency = 4
 );
 ```
 
@@ -249,11 +250,14 @@ WITH (
 | `cosine_normalize` | **余弦** HNSW 索引是否可以对已索引的属性值进行永久 L2 归一化 | `true` |
 | `m` | HNSW 图中为每个节点创建的最大连接数 | `50` |
 | `ef_construction` | 构建索引时使用的候选列表大小。较大的值通常以提高构建时间和内存为代价来提升索引质量 | `500` |
+| `concurrency` | 非负整数，指定用于索引构建和优化的最大工作线程数。`0` 使用硬件平台上的最大 CPU 核心数。较大的值会受到硬件 CPU 核心数和任务块数量的限制。 | 硬件平台上的最大 CPU 核心数 |
 
 创建索引时：
 
 - 现有节点会自动建立索引。
-- 在创建索引后插入的节点可以通过索引自动进行搜索，包括下文所述的本地缓冲区（Local Buffer）中的向量。
+- 在创建索引后插入的节点可以通过索引自动进行搜索，包括下面描述的本地缓冲区（Local Buffer）中的向量。
+
+NeuG 自动使用多个 CPU 核心来构建 HNSW 索引，无需额外配置即可减少较大数据集的构建时间。在 `CREATE INDEX ... WITH (...)` 中设置 `concurrency` 以限制该索引的工作线程数。其默认值为硬件平台上的最大 CPU 核心数。实际并发度受硬件 CPU 核心数和任务块数量的限制。相同的设置在 `COPY FROM` 和 `CALL optimize_indexes()` 期间也适用，并在重新打开数据库时保留。它独立于数据库的 `max_thread_num`。实际加速效果取决于数据集、索引设置和可用的 CPU 核心数。
 
 ### 向量归一化
 

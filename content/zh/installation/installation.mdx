@@ -1,175 +1,345 @@
-# 安装
+# 安装 NeuG
 
-NeuG 可在现代 Linux、macOS 和 Windows 系统上运行，支持 x86 和 ARM 架构。
+请选择编程语言和操作系统。如果页面列出了多个架构的安装包，请使用与 CPU 架构对应的命令。
 
-NeuG 支持多种语言绑定。请在下方选择您偏好的语言以开始使用。
+import { withAssetPrefix } from "../../../asset-prefix.mjs"
 
-import { Tabs } from 'nextra/components'
+<style>{`
+[data-install-controls] { display: none; }
 
-<Tabs items={['Python', 'Node.js', 'C++']}>
+@supports selector(:has(*)) {
+  [data-install-matrix] {
+    --install-accent: var(--np-blue, #2563eb);
+    --install-border: var(--np-line, color-mix(in srgb, currentColor 16%, transparent));
+    --install-paper: var(--np-paper, Canvas);
+    --install-muted: var(--np-muted, currentColor);
+  }
 
-<Tab>
+  [data-install-controls] {
+    display: grid;
+    margin-block: 1.5rem 1.75rem;
+    border: 1px solid var(--install-border);
+    border-radius: 0.875rem;
+    background: var(--install-paper);
+  }
 
-**要求**：Python 3.8 或更高版本
+  [data-install-group] {
+    padding: 1.05rem 1.15rem;
+  }
 
-### 安装
+  [data-install-group] + [data-install-group] {
+    border-top: 1px solid var(--install-border);
+  }
 
-```bash
-pip install neug
+  [data-install-controls] fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-install-controls] legend {
+    margin-bottom: 0.65rem;
+    padding: 0;
+    font-size: 0.875rem;
+    font-weight: 650;
+  }
+
+  [data-install-options] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  [data-install-options] label {
+    position: relative;
+    cursor: pointer;
+  }
+
+  [data-install-options] input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  [data-install-option] {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.65rem 0.25rem 0.35rem;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+
+  [data-option-icon] {
+    display: grid;
+    flex: 0 0 1.9rem;
+    width: 1.9rem;
+    height: 1.9rem;
+    place-items: center;
+    border: 1px solid var(--install-border);
+    border-radius: 0.48rem;
+    background: var(--install-paper);
+  }
+
+  [data-install-matrix] [data-option-icon] img {
+    display: block;
+    width: 1.12rem;
+    height: 1.12rem;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    object-fit: contain;
+  }
+
+  :is(.dark, [data-theme="dark"]) :is([data-option-icon="macos"], [data-option-icon="linux"]) img {
+    filter: invert(1);
+  }
+
+  [data-install-options] label:hover [data-install-option] {
+    background: color-mix(in srgb, var(--install-accent) 5%, transparent);
+  }
+
+  [data-install-options] input:checked + [data-install-option] {
+    border-color: color-mix(in srgb, var(--install-accent) 56%, var(--install-border));
+    background: color-mix(in srgb, var(--install-accent) 10%, var(--install-paper));
+    color: var(--install-accent);
+    font-weight: 650;
+  }
+
+  [data-install-options] input:focus-visible + [data-install-option] {
+    outline: 2px solid var(--install-accent);
+    outline-offset: 2px;
+  }
+
+  [data-install-matrix] pre > div:has(> button[title="Copy code"]) {
+    opacity: 1;
+  }
+
+  [data-install-matrix] :is(#installation-commands, #after-installing) {
+    margin-top: 1.6rem;
+    font-size: 1.35rem;
+  }
+
+  [data-install-matrix] [data-install-arch] {
+    margin-block: 1rem 0.4rem;
+    font-size: 0.875rem;
+    font-weight: 650;
+  }
+
+  [data-install-matrix] [data-install-arch] + .nextra-code {
+    margin-top: 0;
+  }
+
+  [data-install-matrix] [data-install-note] {
+    margin-top: 0.75rem;
+    color: var(--install-muted);
+    font-size: 0.875rem;
+  }
+
+  [data-install-matrix] [data-command], [data-command-label] { display: none; }
+  [data-install-matrix]:has([name="language"][value="python"]:checked):has([name="platform"][data-shell="posix"]:checked) [data-command="python-posix"],
+  [data-install-matrix]:has([name="language"][value="python"]:checked):has([name="platform"][value="windows"]:checked) [data-command="python-windows"],
+  [data-install-matrix]:has([name="language"][value="node"]:checked) [data-command="node"],
+  [data-install-matrix]:has([name="language"][value="c"]:checked):has([name="platform"][value="macos"]:checked) [data-command="c-macos"],
+  [data-install-matrix]:has([name="language"][value="c"]:checked):has([name="platform"][value="linux"]:checked) [data-command="c-linux"],
+  [data-install-matrix]:has([name="language"][value="c"]:checked):has([name="platform"][value="windows"]:checked) [data-command="c-windows"],
+  [data-install-matrix]:has([name="language"][value="cpp"]:checked):has([name="platform"][data-shell="posix"]:checked) [data-command="cpp-posix"],
+  [data-install-matrix]:has([name="language"][value="cpp"]:checked):has([name="platform"][value="windows"]:checked) [data-command="cpp-windows"],
+  [data-install-matrix]:has([name="language"][value="java"]:checked) [data-command="java"] {
+    display: block;
+  }
+}
+`}</style>
+
+<section data-install-matrix="">
+<div data-install-controls="">
+  <div data-install-group="">
+    <fieldset>
+      <legend>语言</legend>
+      <div data-install-options="">
+        <label>
+          <input type="radio" name="language" value="python" defaultChecked />
+          <span data-install-option=""><span data-option-icon="python" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#python")} alt="" /></span>Python</span>
+        </label>
+        <label>
+          <input type="radio" name="language" value="node" />
+          <span data-install-option=""><span data-option-icon="node" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#node")} alt="" /></span>Node.js</span>
+        </label>
+        <label>
+          <input type="radio" name="language" value="c" />
+          <span data-install-option=""><span data-option-icon="c" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#c")} alt="" /></span>C / FFI</span>
+        </label>
+        <label>
+          <input type="radio" name="language" value="cpp" />
+          <span data-install-option=""><span data-option-icon="cpp" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#cpp")} alt="" /></span>C++</span>
+        </label>
+        <label>
+          <input type="radio" name="language" value="java" />
+          <span data-install-option=""><span data-option-icon="java" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#java")} alt="" /></span>Java</span>
+        </label>
+      </div>
+    </fieldset>
+  </div>
+  <div data-install-group="">
+    <fieldset>
+      <legend>平台</legend>
+      <div data-install-options="">
+        <label>
+          <input type="radio" name="platform" value="macos" data-shell="posix" defaultChecked />
+          <span data-install-option=""><span data-option-icon="macos" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#macos")} alt="" /></span>macOS</span>
+        </label>
+        <label>
+          <input type="radio" name="platform" value="linux" data-shell="posix" />
+          <span data-install-option=""><span data-option-icon="linux" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#linux")} alt="" /></span>Linux</span>
+        </label>
+        <label>
+          <input type="radio" name="platform" value="windows" data-shell="windows" />
+          <span data-install-option=""><span data-option-icon="windows" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#windows")} alt="" /></span>Windows</span>
+        </label>
+      </div>
+    </fieldset>
+  </div>
+</div>
+
+## 安装命令 [#installation-commands]
+
+<div aria-live="polite">
+<div data-command="python-posix">
+<p data-command-label="">Python · macOS 和 Linux</p>
+
+```sh copy
+python3 -m pip install neug
 ```
 
-使用虚拟环境（推荐）：
+</div>
 
-```bash
-python3 -m venv neug-env
-source neug-env/bin/activate
-pip install neug
+<div data-command="python-windows">
+<p data-command-label="">Python · Windows</p>
+
+```powershell copy
+python -m pip install neug
 ```
 
-其他源（例如阿里云镜像）：
+<p data-install-note="">在 Windows ARM64 上，请使用原生 ARM64 版 CPython 3.11 或更高版本。</p>
 
-```bash
-pip install neug -i https://mirrors.aliyun.com/pypi/simple/
-```
+</div>
 
-### 验证安装
+<div data-command="node">
+<p data-command-label="">Node.js</p>
 
-```python
-import neug
-
-# 使用内存数据库进行测试
-db = neug.Database("")
-conn = db.connect()
-print("✅ NeuG is ready!")
-```
-
-### 命令行界面
-
-CLI 工具已随 Python 安装自动包含：
-
-```bash
-neug-cli --version
-
-# 使用内存数据库快速启动
-neug-cli
-```
-
-有关更多详细信息，请参阅 [CLI 文档](../../user_clients/cli)。
-
-### 故障排除
-
-**权限错误？**
-```bash
-pip install --user neug
-```
-
-**导入错误？**
-```bash
-pip install --upgrade neug
-```
-
-</Tab>
-
-<Tab>
-
-**要求**：Node.js 20.0.0 或更高版本
-
-### 安装
-
-```bash
+```sh copy
 npm install @neug-ai/neug
 ```
 
-或者从本地 tarball 安装：
+<p data-install-note="">需要 Node.js 20 或更高版本。npm 会根据操作系统和 CPU 架构选择对应的安装包。</p>
 
-```bash
-npm install /path/to/neug-<release>.tgz
+</div>
+
+<div data-command="c-macos">
+<p data-command-label="">C / FFI · macOS</p>
+
+<p data-install-arch="">Apple silicon (ARM64)</p>
+
+```sh copy
+archive=neug-c-api-0.4.0-lite-osx-arm64.tar.gz
+curl -fLO "https://github.com/alibaba/neug/releases/download/v0.4.0/$archive" && tar -xzf "$archive"
 ```
 
-### 验证安装
+</div>
 
-```javascript
-const { Database } = require('@neug-ai/neug');
+<div data-command="c-linux">
+<p data-command-label="">C / FFI · Linux</p>
 
-// Test with in-memory database
-const db = new Database({ databasePath: '', mode: 'w' });
-const conn = db.connect();
-console.log("✅ NeuG is ready!");
-conn.close();
-db.close();
+<p data-install-arch="">x86_64</p>
+
+```sh copy
+archive=neug-c-api-0.4.0-lite-linux-x86_64.tar.gz
+curl -fLO "https://github.com/alibaba/neug/releases/download/v0.4.0/$archive" && tar -xzf "$archive"
 ```
 
-</Tab>
+<p data-install-arch="">ARM64</p>
 
-<Tab>
+```sh copy
+archive=neug-c-api-0.4.0-lite-linux-arm64.tar.gz
+curl -fLO "https://github.com/alibaba/neug/releases/download/v0.4.0/$archive" && tar -xzf "$archive"
+```
 
-### 从源码构建
+</div>
 
-有关详细的构建说明，请参阅[开发者指南](../../development/dev_guide)。快速概览：
+<div data-command="c-windows">
+<p data-command-label="">C / FFI · Windows</p>
 
-```bash
-git clone https://github.com/alibaba/neug.git
+<p data-install-arch="">x86_64</p>
+
+```powershell copy
+$archive = 'neug-c-api-0.4.0-lite-windows-x86_64.tar.gz'
+Invoke-WebRequest -UseBasicParsing -ErrorAction Stop "https://github.com/alibaba/neug/releases/download/v0.4.0/$archive" -OutFile $archive
+tar -xzf $archive
+```
+
+<p data-install-arch="">ARM64</p>
+
+```powershell copy
+$archive = 'neug-c-api-0.4.0-lite-windows-arm64.tar.gz'
+Invoke-WebRequest -UseBasicParsing -ErrorAction Stop "https://github.com/alibaba/neug/releases/download/v0.4.0/$archive" -OutFile $archive
+tar -xzf $archive
+```
+
+</div>
+
+<div data-command="cpp-posix">
+<p data-command-label="">C++ · macOS 和 Linux</p>
+
+请按照[开发者指南](../../development/dev_guide/)安装构建依赖，再从源码构建。
+
+```sh copy
+git clone --recurse-submodules https://github.com/alibaba/neug.git
 cd neug
-mkdir build && cd build
-cmake .. -DCMAKE_INSTALL_PREFIX=/opt/neug # 更多 cmake 选项请参见 CMakeLists.txt。
-make -j$(proc)
-make install
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_PYTHON=OFF
+cmake --build build --config Release
+cmake --install build --config Release --prefix "$PWD/install"
 ```
 
-### 验证安装
+</div>
 
-在您的 cmake 项目中，使用以下命令查找并链接 NeuG 库：
+<div data-command="cpp-windows">
+<p data-command-label="">C++ · Windows</p>
 
-```cmake
-cmake_minimum_required (VERSION 3.16)
-project (
-  NeuGTest
-  VERSION 0.1
-  LANGUAGES C CXX)
+请在已加载 [vcpkg 环境](../../development/dev_guide/)的 Visual Studio 开发者终端中，进入 NeuG 源码目录并运行以下命令。
 
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
-
-
-find_package(neug REQUIRED)
-add_executable(test test.cc)
-include_directories(${NEUG_INCLUDE_DIRS})
-target_link_libraries(test ${NEUG_LIBRARIES})
+```powershell copy
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_PYTHON=OFF `
+  "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+  "-DVCPKG_TARGET_TRIPLET=$env:VCPKG_TARGET_TRIPLET"
+cmake --build build --config Release --parallel 1
+cmake --install build --config Release --prefix "$PWD/install"
 ```
 
-示例 test.cc 如下所示：
+</div>
 
-```cpp
-#include <neug/main/neug_db.h>
-#include <iostream>
+<div data-command="java">
+<p data-command-label="">Java</p>
 
-int main() {
-  neug::NeugDB db;
-  db.Open("test_db");
-  auto conn = db.Connect();
-  std::cout << "NeuG C++ client installation successful!" << std::endl;
-  return 0;
-}
+将以下依赖添加到 `pom.xml`，即可通过 Java 驱动连接正在运行的 NeuG 服务。
+
+```xml copy
+<dependency>
+  <groupId>com.alibaba.neug</groupId>
+  <artifactId>neug-java-driver</artifactId>
+  <version>0.4.0</version>
+</dependency>
 ```
 
-构建并运行测试：
+</div>
+</div>
+## 安装后 [#after-installing]
 
-```bash
-mkdir build && cd build
-cmake .. -DCMAKE_PREFIX_PATH=/opt/neug
-./test
-```
+参照[快速开始](../../getting_started/getting_started/)运行第一条 Cypher 查询。如果安装的是 NeuG Lite，请参阅 [C API 快速开始](../../reference/c_api/)，了解如何链接库并运行 C 示例。
 
-</Tab>
-
-</Tabs>
-
-## 故障排除
-
-**需要帮助？** 请访问我们的 [GitHub Issues](https://github.com/graphscope/neug/issues)，或查阅特定语言的参考文档：[Python](../../reference/python_api)、[Node.js](../../reference/nodejs_api)、[Java](../../reference/java_api)、[C++](../../reference/cpp_api)。
-
-## 后续步骤
-
-🚀 **[入门指南](../../getting_started/getting_started)** - 您的第一个图数据库
-
-📚 **[TinySnb 教程](../../tutorials/tinysnb_tutorial)** - 动手实践示例
+</section>
