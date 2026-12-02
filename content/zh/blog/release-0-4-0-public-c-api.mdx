@@ -1,0 +1,243 @@
+---
+title: NeuG 0.4.0：把图数据库嵌入你的应用，从公共 C API 开始
+description: 用一个完整的 C 程序接入 NeuG 新增的公共 C API，以组件依赖分析为例演示应用内的图数据写入与查询。
+date: '2026-12-02'
+author: NeuG Team
+category: release
+tags:
+  - NeuG
+  - release
+  - v0.4.0
+  - vector search
+  - Cypher
+  - graph database
+translationKey: release-0-4-0-public-c-api
+draft: false
+aliases: []
+cover: /images/blog/release-0-4-0-public-c-api/banner_zh.png
+locale: zh
+---
+![文章封面](/images/blog/release-0-4-0-public-c-api/banner_zh.png)
+
+> 用一个完整的 C 程序接入 NeuG 新增的公共 C API，以组件依赖分析为例演示应用内的图数据写入与查询。
+
+2026 年 12 月 1 日，NeuG 0.4.0 发布。本次版本最主要的变化，是为嵌入式 NeuG 提供公共 C API，并发布可以独立使用的 Lite 二进制包。[1]
+
+如果你在开发原生桌面工具或构建工具，可能需要回答这样的问题：`graph_core` 升级了，哪些组件需要重新验证？只找直接依赖者会漏掉上层应用；把依赖链交给图查询，就可以把直接和间接影响一起找出来。
+
+本文选用本地组件依赖分析作为公共 C API 的演示案例，展示应用接入过程：建图、参数化写入、提交事务、读取影响列表，再由另一个进程打开同一个数据库继续查询。
+
+## 公共 C API：图查询就在应用进程里
+
+NeuG 本来就支持嵌入式运行。0.4.0 给原生应用提供了一条公共 C 接入边界：包含 `neug/c/neug.h`，链接 NeuG 共享库，就能在自己的进程里执行 Cypher、管理事务并保存数据。[2]
+
+```text
+Your native application
+    -> Public C API
+        -> Embedded NeuG: Cypher + storage + transactions
+```
+
+Lite 包已将所需第三方代码（包括 protobuf）链接进库；应用不需要先部署 HTTP 数据库服务，也不用为了调用 C API 安装 Python 或 Node.js 绑定。运行环境仍需满足包内 manifest 记录的操作系统依赖。
+
+C FFI 也为更多语言接入打开了入口。后续，我们会基于 C FFI 提供更多语言 SDK，例如 Rust SDK，让不同技术栈的应用更容易使用 NeuG。
+
+## 案例：底层库升级，会影响谁？
+
+为演示公共 C API 的图数据写入与查询，假设应用记录了四个组件、三条依赖关系。箭头表示左侧组件依赖右侧组件：
+
+```text
+desktop_app -> search_plugin -> graph_core
+cli -------------------------> graph_core
+```
+
+![graph_core 升级后，直接影响 cli、search_plugin，并通过 search_plugin 间接影响 desktop_app](/images/blog/release-0-4-0-public-c-api/zh/dependency-impact.png)
+
+当 `graph_core` 变化时，`cli` 和 `search_plugin` 是直接依赖者，`desktop_app` 是间接依赖者。只维护一张直接依赖列表，还需要在应用里编写遍历逻辑；这里用一条有界多跳查询表达这个问题：
+
+```cypher
+MATCH (c:Component)-[:DependsOn*1..3]->(changed:Component {name:$name})
+RETURN DISTINCT c.name ORDER BY c.name;
+```
+
+`$name` 由独立的 JSON 参数 `{"name":"graph_core"}` 提供。`1..3` 表示本例检查一到三跳依赖，`DISTINCT` 对结果去重。实际项目应按依赖模型选择查询深度；这个上限不会自动覆盖更长的依赖链。
+
+## 完整 C 程序：建图、落盘，再查影响列表
+
+将下面完整程序保存为 `impact.c`。程序有两个模式：`seed` 在新数据库中建立示例依赖图；`impact` 只读打开已有数据库并查询。应用可以将示例中的节点、边参数替换为自己的组件清单。
+
+```c
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+#include <neug/c/neug.h>
+
+static neug_string_view text(const char* s) {
+  neug_string_view v = {s, strlen(s)};
+  return v;
+}
+
+static int check(neug_status status, neug_error** error) {
+  if (status == NEUG_OK) return 1;
+  neug_string_view message = neug_error_message(*error);
+  fprintf(stderr, "NeuG error %" PRId32 ": ", status);
+  if (message.data) fwrite(message.data, 1, message.size, stderr);
+  fputc('\n', stderr);
+  neug_error_destroy(error);
+  return 0;
+}
+
+int main(int argc, char** argv) {
+  neug_database* db = NULL;
+  neug_connection* connection = NULL;
+  neug_result* result = NULL;
+  neug_error* error = NULL;
+  neug_db_options options;
+  uint64_t rows = 0;
+  int success = 0;
+  int seed = argc == 3 && strcmp(argv[2], "seed") == 0;
+  const char* nodes[] = {
+      "{\"name\":\"desktop_app\"}", "{\"name\":\"search_plugin\"}",
+      "{\"name\":\"cli\"}", "{\"name\":\"graph_core\"}"};
+  const char* edges[] = {
+      "{\"source\":\"desktop_app\",\"target\":\"search_plugin\"}",
+      "{\"source\":\"search_plugin\",\"target\":\"graph_core\"}",
+      "{\"source\":\"cli\",\"target\":\"graph_core\"}"};
+
+#define CHECK(call) do { if (!check((call), &error)) goto cleanup; } while (0)
+#define QUERY(q, p) do { \
+  neug_result_destroy(&result); \
+  CHECK(neug_query(connection, text(q), text(p), &result, &error)); \
+} while (0)
+
+  if (argc != 3 || (!seed && strcmp(argv[2], "impact") != 0)) {
+    fprintf(stderr, "Usage: %s <database-directory> <seed|impact>\n", argv[0]);
+    return 2;
+  }
+  neug_db_options_init(&options);
+  options.path = text(argv[1]);
+  options.read_only = seed ? 0 : 1;
+  CHECK(neug_db_open(&options, &db, &error));
+  CHECK(neug_db_connect(db, &connection, &error));
+
+  if (seed) {
+    QUERY("CREATE NODE TABLE Component(name STRING, PRIMARY KEY(name));", "");
+    QUERY("CREATE REL TABLE DependsOn(FROM Component TO Component);", "");
+    CHECK(neug_connection_begin(connection, 0, &error));
+    for (size_t i = 0; i < sizeof(nodes) / sizeof(nodes[0]); ++i) {
+      QUERY("CREATE (:Component {name:$name});", nodes[i]);
+    }
+    for (size_t i = 0; i < sizeof(edges) / sizeof(edges[0]); ++i) {
+      QUERY("MATCH (a:Component {name:$source}), (b:Component {name:$target}) "
+            "CREATE (a)-[:DependsOn]->(b);", edges[i]);
+    }
+    neug_result_destroy(&result);
+    CHECK(neug_connection_commit(connection, &error));
+  }
+
+  QUERY("MATCH (c:Component)-[:DependsOn*1..3]->"
+        "(changed:Component {name:$name}) "
+        "RETURN DISTINCT c.name ORDER BY c.name;", "{\"name\":\"graph_core\"}");
+  CHECK(neug_result_row_count(result, &rows, &error));
+  for (uint64_t row = 0; row < rows; ++row) {
+    neug_value_view value = {0};
+    neug_string_view name = {NULL, 0};
+    uint8_t is_null = 0;
+    CHECK(neug_result_get_value(result, row, 0, &value, &error));
+    CHECK(neug_value_is_null(&value, &is_null, &error));
+    if (!is_null) {
+      CHECK(neug_value_get_string(&value, &name, &error));
+      fputs("Affected: ", stdout);
+      fwrite(name.data, 1, name.size, stdout);
+      fputc('\n', stdout);
+    }
+  }
+  success = 1;
+
+cleanup:
+  neug_result_destroy(&result);
+  if (connection && !check(neug_connection_destroy(&connection, &error), &error))
+    success = 0;
+  if (db) {
+    uint8_t closed = 0;
+    if (!check(neug_db_close(db, &error), &error)) success = 0;
+    if (!check(neug_db_is_closed(db, &closed, &error), &error)) {
+      success = 0;
+    } else if (closed) {
+      if (!check(neug_db_destroy(&db, &error), &error)) success = 0;
+    } else {
+      fputs("Database remains open; resolve the close failure before retrying.\n", stderr);
+      success = 0;
+    }
+  }
+  neug_error_destroy(&error);
+  return success ? 0 : 1;
+}
+```
+
+写入时，所有组件和依赖边位于同一个显式事务中，成功后统一提交。查询和 JSON 参数分开传入；应用不必把组件名拼接成 Cypher 语法。程序使用类型化接口读取名字，并在结果仍存活时按字节长度输出字符串。
+
+代码还保留了完整的失败与退出路径：每次调用检查状态，释放每个结果；失败时销毁连接会回滚未完成事务；关闭数据库失败时检查关闭状态，仍打开的句柄不被强行销毁。将它集成进长期运行的应用时，应保留仍打开的句柄，修复原因后重试关闭。[2]
+
+## 编译运行：两次进程，同一份依赖图
+
+从 [0.4.0 Release](https://github.com/alibaba/neug/releases/tag/v0.4.0) 下载与你的平台匹配的 Lite C API 包和 `.sha256` 文件，按包内 README 校验并解压。这里以 macOS ARM64 为例，使用 C 编译器；`NEUG_HOME` 指向解压后的包目录，`impact.c` 位于当前目录：
+
+```sh
+export NEUG_HOME="$PWD/neug-c-api-0.4.0-lite-osx-arm64"
+cc -std=c11 impact.c -I "$NEUG_HOME/include" -L "$NEUG_HOME/lib" \
+  -Wl,-rpath,"$NEUG_HOME/lib" -lneug -o impact
+./impact ./dependency-graph seed
+./impact ./dependency-graph impact
+```
+
+第一次运行请使用新的 `dependency-graph` 数据库目录，`seed` 只执行一次；第二次运行的 `impact` 是另一个进程，以只读方式打开已保存的图。本文在 macOS ARM64 上，使用校验过 SHA256 的 0.4.0 发布库编译运行，两次标准输出均为：
+
+```text
+Affected: cli
+Affected: desktop_app
+Affected: search_plugin
+```
+
+`desktop_app` 没有直接连到 `graph_core`，仍然出现在结果中，说明查询找到了两跳依赖链。第二个进程返回相同列表，说明这个工具可以保存组件图，再由后续进程复用，而不必每次重新导入。
+
+| 项目 | 本例实测结果 |
+| --- | --- |
+| 图规模 | 4 个组件、3 条依赖边 |
+| 查询范围 | 1 到 3 跳 |
+| 受影响组件 | cli、desktop_app、search_plugin，共 3 个 |
+| 关闭后只读重开 | 返回相同的 3 个组件 |
+
+这里验证的是一条实际的接入与查询路径，不是吞吐量、延迟或掉电恢复测试。其他平台的本地实测也不由本次 macOS 验证代替。
+
+## 五个平台，从同一个公共接口开始
+
+0.4.0 Release 已提供以下五个平台的 Lite C API 包及对应 SHA256 文件。[1]
+
+| 操作系统 | 架构 | 包名中的平台标识 |
+| --- | --- | --- |
+| Linux | x86_64 | linux-x86_64 |
+| Linux | ARM64 | linux-arm64 |
+| macOS | ARM64 | osx-arm64 |
+| Windows | x86_64 | windows-x86_64 |
+| Windows | ARM64 | windows-arm64 |
+
+各包包括公共头文件、共享库、示例、README、许可证和 manifest。Windows 另附用于 MSVC 链接的 `neug.lib`；上面的编译命令针对 macOS，其他平台的链接与部署方式见 [C API 文档](https://neug.io/zh/docs/reference/c_api/index/)。
+
+应用应使用同版本的头文件和库；对同一数据库及其连接的操作和生命周期变更应串行管理，读写数据库只允许一个连接。调用是同步的，只有 `NEUG_OK` 表示成功。字符串视图随结果销毁而失效，需长期保留的数据应自行复制。
+
+Lite 保留查询、存储与事务，不包含 HTTP 服务、Python/Node.js 绑定或可选扩展。需要这些能力时，应选择相应构建与分发方式。
+
+## 这一版还有什么
+
+0.4.0 也改进了 ART 分配器、并发插入与事务容量处理，支持配置 WAL 同步，并行执行 HNSW 批量构建与优化，还修复了关联 EXISTS 查询规划等问题。完整更新清单见 Release Notes。[1]
+
+对于依赖分析工具，公共 C API 的价值体现在一条完整工作链中：应用负责采集组件关系，NeuG 在同一进程里保存图并执行查询，应用再把受影响的组件交给构建、回归测试或升级检查流程。可以先运行这个四节点示例，再接入你自己的依赖数据。
+
+## 关于 NeuG
+
+NeuG 是支持 Cypher 的图数据库，提供嵌入式与服务模式。欢迎在 [GitHub](https://github.com/alibaba/neug) 查看源码、试用并反馈问题。
+
+## 参考资料
+
+1. [NeuG v0.4.0 Release Notes 与下载](https://github.com/alibaba/neug/releases/tag/v0.4.0)
+2. [0.4.0 C API 使用文档](https://neug.io/zh/docs/reference/c_api/index/)与[公共头文件](https://github.com/alibaba/neug/blob/v0.4.0/include/neug/c/neug.h)
