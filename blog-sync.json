@@ -137,6 +137,24 @@
         "banner_en.webp",
         "banner_zh.webp"
       ]
+    },
+    "release-0.4.0-public-c-api": {
+      "siteSlug": "release-0-4-0-public-c-api",
+      "commit": "955d3ba020947ee0330f64ae5cfd6628097818a2",
+      "sourceHash": "340b35f9481b52989441bfd3643f8ce07997f0951793f85e3ae3a899f14cb66f",
+      "chineseSourceFile": "mother.md",
+      "chineseSourceHash": "b91a0d4e58feed6442398a19c43b1bb0e30f8b2226e077e6fcf16ed01626bb5d",
+      "fingerprint": "f8b7c78a45644af577c7ed88b2c4ef040de0d70bdfed148d283a530dbde96535",
+      "syncSchemaVersion": "3",
+      "date": "2026-12-02",
+      "syncedAt": "2026-12-02T00:30:21.797Z",
+      "assets": [
+        "banner_en.png",
+        "banner_zh.png",
+        "dependency-impact.png",
+        "zh/cover.png",
+        "zh/dependency-impact.png"
+      ]
     }
   }
 }
