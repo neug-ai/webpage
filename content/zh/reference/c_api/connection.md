@@ -10,27 +10,44 @@ neug_status neug_query(neug_connection *connection, neug_string_view query,
                        neug_result **out_result, neug_error **out_error);
 ```
 
-将 Cypher 和参数作为 UTF-8 字节范围传入。同步调用会复制输入内容，并从 Cypher 推断访问模式。调用成功后，调用方持有[查询结果](query_result.md)，包括写入语句产生的结果。要查看数据库模式，可执行 `CALL SHOW_NODE_TABLES() RETURN *` 等 Cypher 查询。
+将 Cypher 和参数作为 UTF-8 字节范围传入。同步调用会复制其输入，并从 Cypher 推断访问模式。成功时，调用方拥有 [result](query_result.md)，包括来自写语句的结果。
 
 | Cypher | 参数 |
 | --- | --- |
-| `MATCH (p:Person {id: 1}) RETURN p.name` | 长度为零的视图，例如 `{NULL, 0}`，或指向 `{}` 的视图 |
-| `MATCH (p:Person {id: $id}) RETURN p.name` | 指向 `{"id":1}` 的视图 |
-| `RETURN CAST($ids, 'INT64[]')` | 指向 `{"ids":[1,2,3]}` 的视图 |
+| `MATCH (p:Person {id: 1}) RETURN p.name` | 零长度视图，例如 `{NULL, 0}`，或 `{}` 的视图 |
+| `MATCH (p:Person {id: $id}) RETURN p.name` | `{"id":1}` 的视图 |
+| `RETURN CAST($ids, 'INT64[]')` | `{"ids":[1,2,3]}` 的视图 |
 
-在 JSON 对象中传入应用提供的参数值。为查询中引用的每个参数提供值，参数名省略 `$` 前缀。多余的键会被忽略。引擎从查询中推断参数类型。需要显式类型时，使用 `CAST($name, 'TYPE')`。
+在 JSON 对象中传入应用程序提供的值。提供每个被引用的参数，并使用不带 `$` 前缀的名称。额外的键会被忽略。引擎从查询中获取参数类型。当查询需要显式类型时，使用 `CAST($name, 'TYPE')`。
 
 | 预期的 NeuG 类型 | 接受的非空 JSON 值 |
 | --- | --- |
-| `BOOL` | 布尔值或 `INT32` 整数。`0` 表示假，其他整数表示真。 |
-| `INT32`、`INT64`、`UINT32`、`UINT64` | 处于目标有符号或无符号类型取值范围内的整数。 |
-| `FLOAT`、`DOUBLE` | JSON 数字。转换可能发生舍入。 |
+| `BOOL` | 布尔值或 `INT32` 整数（`0` 为 false，所有其他值为 true）。 |
+| `INT32`、`INT64`、`UINT32`、`UINT64` | 在目标类型的有符号或无符号范围内的整数。 |
+| `FLOAT`、`DOUBLE` | JSON 数字。转换可能会舍入该值。 |
 | `STRING` | JSON 字符串。 |
-| `DATE`、`TIMESTAMP` | 以 Unix 纪元毫秒计的有符号整数，或日期时间字符串，例如 `"2026-11-17"` 或 `"2026-11-17 12:00:00"`。 |
-| `INTERVAL` | 表示时长的字符串，例如 `"1 day"`。 |
-| `LIST`、`ARRAY` | JSON 数组。每个元素必须符合预期类型。定长 `ARRAY` 的元素个数必须等于声明值。 |
+| `DATE`、`TIMESTAMP` | 有符号的纪元毫秒整数或日期/时间字符串，例如 `"2026-11-17"` 或 `"2026-11-17 12:00:00"`。 |
+| `INTERVAL` | 持续时间字符串，例如 `"1 day"`。 |
+| `LIST`、`ARRAY` | JSON 数组。每个元素必须匹配预期的元素类型。固定大小的 `ARRAY` 需要声明的长度。 |
 
-JSON `null` 会生成带类型的 NULL。`STRUCT` 和图对象仅支持绑定空值。对于整数参数，请使用 JSON 整数，直接序列化大整数以保留全部 64 位精度。格式错误、根节点并非对象，或嵌套层数超过 64 的 JSON 会在执行查询前被拒绝。
+JSON `null` 生成一个带类型的 NULL。不支持绑定非空的 `STRUCT` 或图对象。对于整数参数，请使用完整的 JSON 数字并直接序列化大整数，以便保留所有 64 位。格式错误的 JSON、根节点不是对象以及嵌套深度超过 64 的情况会在执行前被拒绝。
+
+### 设置显式访问模式
+
+```c
+neug_status neug_query_with_mode(neug_connection *connection,
+                                 neug_string_view query,
+                                 neug_string_view access_mode,
+                                 neug_string_view parameters_json,
+                                 neug_result **out_result,
+                                 neug_error **out_error);
+```
+
+接受 `read` 或 `r`、`insert` 或 `i`、`update` 或 `u`，以及 `schema` 或 `s`。空模式会让引擎自行推断。引擎会根据查询和活动事务检查请求的模式。此入口点将空查询传递给引擎，并接受字面量 `NaN`、`Infinity` 和 `-Infinity` 作为浮点参数。
+
+## 读取模式
+
+`neug_connection_get_schema(conn, &schema, &error)` 返回一个拥有的 `neug_string`，其中包含以 JSON 格式表示的模式。该模式反映连接的当前事务，包括在该连接上可见的未提交模式变更。将 `schema` 初始化为 `NULL`，使用 `neug_string_data(schema)` 读取其字节，并使用 `neug_string_destroy(&schema)` 释放它。您还可以使用 Cypher 查询元数据，例如 `CALL SHOW_NODE_TABLES() RETURN *`。
 
 ## 管理事务
 

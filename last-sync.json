@@ -1,8 +1,8 @@
 {
   "sourceRepository": "alibaba/neug",
-  "commit": "ad8f60b172494574a5ed1feb3bf6101e706cffdd",
-  "version": "v0.4.0",
-  "timestamp": "2026-12-01T08:22:09.331Z",
+  "commit": "4cbe982dbdce73120c5354b016faad980e22d5e8",
+  "version": "v0.4.1",
+  "timestamp": "2026-12-22T15:42:17.808Z",
   "files": [
     "_meta.ts",
     "cypher_manual/_meta.ts",
@@ -72,6 +72,7 @@
     "reference/cpp_api/neug_db.md",
     "reference/cpp_api/query_result.md",
     "reference/cpp_api/service.md",
+    "reference/dart_api/index.md",
     "reference/java_api/_meta.ts",
     "reference/java_api/driver.md",
     "reference/java_api/index.md",
@@ -88,6 +89,11 @@
     "reference/python_api/index.md",
     "reference/python_api/query_result.md",
     "reference/python_api/session.md",
+    "reference/rust_api/_meta.ts",
+    "reference/rust_api/connection.md",
+    "reference/rust_api/database.md",
+    "reference/rust_api/index.md",
+    "reference/rust_api/query_result.md",
     "storage_index/_meta.ts",
     "storage_index/index.md",
     "transaction/_meta.ts",
@@ -110,12 +116,26 @@
     "modern_schema.png"
   ],
   "changedFiles": [
+    "cypher_manual/data_types.md",
+    "cypher_manual/ddl_clause.md",
+    "cypher_manual/expression/cast_func.md",
+    "cypher_manual/query_clauses/where_clause.md",
+    "cypher_manual/schema_introspection.md",
     "development/dev_guide.md",
     "installation/installation.mdx",
-    "reference/c_api/_meta.ts",
+    "reference/_meta.ts",
     "reference/c_api/connection.md",
     "reference/c_api/database.md",
     "reference/c_api/index.md",
-    "reference/c_api/query_result.md"
+    "reference/c_api/query_result.md",
+    "reference/dart_api/index.md",
+    "reference/java_api/session.md",
+    "reference/nodejs_api/index.md",
+    "reference/rust_api/_meta.ts",
+    "reference/rust_api/connection.md",
+    "reference/rust_api/database.md",
+    "reference/rust_api/index.md",
+    "reference/rust_api/query_result.md",
+    "storage_index/index.md"
   ]
 }

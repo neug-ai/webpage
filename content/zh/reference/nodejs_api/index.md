@@ -1,6 +1,8 @@
 # Node.js API 参考
 
-NeuG Node.js API 提供了一个高性能的原生 JavaScript 接口，用于与 NeuG 图数据库进行交互。该 API 基于 N-API 构建，能够与 Node.js 应用程序实现无缝集成。
+[Node.js SDK 存储库](https://github.com/neug-ai/neug-nodejs)包含源代码、示例和构建说明。
+
+NeuG Node.js API 提供了一个高性能的原生 JavaScript 接口，用于与 NeuG 图数据库进行交互。它基于 N-API 构建，可与 Node.js 应用程序无缝集成。
 
 ## 概述
 

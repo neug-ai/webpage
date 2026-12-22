@@ -1,6 +1,6 @@
-# C API 查询结果
+# C 查询结果
 
-`neug_result` 持有 `neug_query` 成功返回的查询结果。行和列的索引均从零开始。请使用 `neug_result_destroy(&result)` 释放每个结果，包括无需读取的写入结果。
+`neug_result` 拥有一个成功的查询结果。它提供从零开始的行和列访问。请使用 `neug_result_destroy(&result)` 释放每个结果，包括您未读取的写入结果。
 
 ## 查看行与列
 
@@ -41,6 +41,22 @@
 | `PATH` | 列表 `nodes` 和 `rels`，以及整数 `length`。列表元素为 `OBJECT` 类型，包含对应的节点或关系字段。 |
 
 请使用应用层的键作为持久标识。图属性遵循引擎的 JSON 表示，例如图对象中的日期时间属性以字符串形式返回。
+
+## 格式化并反序列化结果
+
+| 函数 | 输出 |
+| --- | --- |
+| `neug_value_get_graph_json(&value, &json, &error)` | 对非空 `NODE`、`RELATIONSHIP` 或 `PATH` 单元格的原始 JSON 字节的借用 UTF-8 视图。 |
+| `neug_value_format_date(&value, &date, &error)` | 拥有的 `neug_string`，其中日历日期格式化为年、月和日。单元格必须具有类型 `DATE`。 |
+| `neug_result_get_bolt_response(result, &json, &error)` | 拥有的 `neug_string`，包含 Bolt 风格的 JSON 表示形式，包括 `nodes`、`edges`、`raw` 和 `table`。 |
+| `neug_result_get_profile_metrics(result, &json, &error)` | 拥有的 `neug_string`，以 JSON 形式提供查询指标。没有性能分析数据的结果返回 `{}`。 |
+| `neug_result_from_bytes(bytes, &result, &error)` | 从序列化的 NeuG `QueryResponse` protobuf 消息解码的拥有结果。传递确切的字节数，包括任何嵌入的零字节。格式错误的结果返回 `NEUG_ERROR_BAD_ENCODING`。 |
+
+性能分析指标包含 `total_elapsed_ms`、`total_output_rows` 和一个 `operators` 数组。每个运算符包含 `operator_id`、`parent_id`、`operator_name`、`elapsed_ms`、`output_rows` 和 `child_ids`。如果需要精确的计数或标识符，请使用保留 64 位整数的 JSON 解析器。
+
+Bolt JSON 以 UTC 时间渲染时间戳，包括 1970-01-01 之前的值。如果某个值无法编码为 JSON（例如 `NaN` 或任意无穷大），`neug_result_get_bolt_response` 将返回 `NEUG_ERROR_BAD_ENCODING` 并使输出指针 `NULL` 保持不变。该结果仍可供类型化读取器使用。
+
+将拥有的字符串输出初始化为 `NULL`。使用 `neug_string_data` 读取其视图，并使用 `neug_string_destroy` 释放它们。当您需要数值结果的精确表示时，请使用类型化读取器。
 
 ## 读取期间保留结果
 

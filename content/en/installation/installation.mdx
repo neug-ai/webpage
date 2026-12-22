@@ -2,8 +2,6 @@
 
 Choose a language and operating system. If separate packages are listed, use the command for your CPU architecture.
 
-import { withAssetPrefix } from "../../../asset-prefix.mjs"
-
 <style>{`
 [data-install-controls] { display: none; }
 
@@ -146,6 +144,7 @@ import { withAssetPrefix } from "../../../asset-prefix.mjs"
   [data-install-matrix]:has([name="language"][value="python"]:checked):has([name="platform"][data-shell="posix"]:checked) [data-command="python-posix"],
   [data-install-matrix]:has([name="language"][value="python"]:checked):has([name="platform"][value="windows"]:checked) [data-command="python-windows"],
   [data-install-matrix]:has([name="language"][value="node"]:checked) [data-command="node"],
+  [data-install-matrix]:has([name="language"][value="rust"]:checked) [data-command="rust"],
   [data-install-matrix]:has([name="language"][value="c"]:checked):has([name="platform"][value="macos"]:checked) [data-command="c-macos"],
   [data-install-matrix]:has([name="language"][value="c"]:checked):has([name="platform"][value="linux"]:checked) [data-command="c-linux"],
   [data-install-matrix]:has([name="language"][value="c"]:checked):has([name="platform"][value="windows"]:checked) [data-command="c-windows"],
@@ -165,23 +164,27 @@ import { withAssetPrefix } from "../../../asset-prefix.mjs"
       <div data-install-options="">
         <label>
           <input type="radio" name="language" value="python" defaultChecked />
-          <span data-install-option=""><span data-option-icon="python" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#python")} alt="" /></span>Python</span>
+          <span data-install-option=""><span data-option-icon="python" aria-hidden="true"><img src="/images/install-icons.svg#python" alt="" /></span>Python</span>
         </label>
         <label>
           <input type="radio" name="language" value="node" />
-          <span data-install-option=""><span data-option-icon="node" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#node")} alt="" /></span>Node.js</span>
+          <span data-install-option=""><span data-option-icon="node" aria-hidden="true"><img src="/images/install-icons.svg#node" alt="" /></span>Node.js</span>
+        </label>
+        <label>
+          <input type="radio" name="language" value="rust" />
+          <span data-install-option="">Rust</span>
         </label>
         <label>
           <input type="radio" name="language" value="c" />
-          <span data-install-option=""><span data-option-icon="c" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#c")} alt="" /></span>C / FFI</span>
+          <span data-install-option=""><span data-option-icon="c" aria-hidden="true"><img src="/images/install-icons.svg#c" alt="" /></span>C / FFI</span>
         </label>
         <label>
           <input type="radio" name="language" value="cpp" />
-          <span data-install-option=""><span data-option-icon="cpp" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#cpp")} alt="" /></span>C++</span>
+          <span data-install-option=""><span data-option-icon="cpp" aria-hidden="true"><img src="/images/install-icons.svg#cpp" alt="" /></span>C++</span>
         </label>
         <label>
           <input type="radio" name="language" value="java" />
-          <span data-install-option=""><span data-option-icon="java" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#java")} alt="" /></span>Java</span>
+          <span data-install-option=""><span data-option-icon="java" aria-hidden="true"><img src="/images/install-icons.svg#java" alt="" /></span>Java</span>
         </label>
       </div>
     </fieldset>
@@ -192,15 +195,15 @@ import { withAssetPrefix } from "../../../asset-prefix.mjs"
       <div data-install-options="">
         <label>
           <input type="radio" name="platform" value="macos" data-shell="posix" defaultChecked />
-          <span data-install-option=""><span data-option-icon="macos" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#macos")} alt="" /></span>macOS</span>
+          <span data-install-option=""><span data-option-icon="macos" aria-hidden="true"><img src="/images/install-icons.svg#macos" alt="" /></span>macOS</span>
         </label>
         <label>
           <input type="radio" name="platform" value="linux" data-shell="posix" />
-          <span data-install-option=""><span data-option-icon="linux" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#linux")} alt="" /></span>Linux</span>
+          <span data-install-option=""><span data-option-icon="linux" aria-hidden="true"><img src="/images/install-icons.svg#linux" alt="" /></span>Linux</span>
         </label>
         <label>
           <input type="radio" name="platform" value="windows" data-shell="windows" />
-          <span data-install-option=""><span data-option-icon="windows" aria-hidden="true"><img src={withAssetPrefix("/images/install-icons.svg#windows")} alt="" /></span>Windows</span>
+          <span data-install-option=""><span data-option-icon="windows" aria-hidden="true"><img src="/images/install-icons.svg#windows" alt="" /></span>Windows</span>
         </label>
       </div>
     </fieldset>
@@ -226,7 +229,7 @@ python3 -m pip install neug
 python -m pip install neug
 ```
 
-<p data-install-note="">For Windows ARM64, use native ARM64 CPython 3.11 or later.</p>
+<p data-install-note="">Prebuilt Windows ARM64 packages require ARM64 Python 3.11 or newer.</p>
 
 </div>
 
@@ -238,6 +241,17 @@ npm install @neug-ai/neug
 ```
 
 <p data-install-note="">Requires Node.js 20 or later. npm selects the package for your operating system and CPU.</p>
+
+</div>
+
+<div data-command="rust">
+<p data-command-label="">Rust · Linux, macOS, and Windows</p>
+
+```sh copy
+cargo add neug
+```
+
+Requires Rust 1.85 or later. The first Cargo build downloads the matching NeuG Lite C SDK for your target. See [Rust SDK installation](../reference/rust_api/index.md) for supported platforms, offline builds, and deployment.
 
 </div>
 
@@ -340,6 +354,6 @@ Add the dependency to `pom.xml` to connect to a running NeuG server.
 </div>
 ## After installing
 
-Follow [Getting Started](../../getting_started/getting_started/) to run your first Cypher query. If you installed NeuG Lite, see the [C API Quick Start](../../reference/c_api/) for linking instructions and a runnable C example.
+Follow [Getting Started](../../getting_started/getting_started/) to run your first Cypher query. For NeuG Lite, use the [C API Quick Start](../../reference/c_api/) or the [Rust quick start](../reference/rust_api/index.md).
 
 </section>
