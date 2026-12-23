@@ -15,7 +15,7 @@ C API 将 NeuG 嵌入到 C 或 C++ 进程中。其他语言可以通过外部函
 
 ## 快速开始
 
-在[安装页](https://neug.io/zh/docs/installation/installation/)下载适合操作系统和 CPU 架构的安装包。NeuG Lite 包含嵌入式引擎、C 头文件和共享库。[安装包 README](https://github.com/alibaba/neug/blob/main/examples/c/README.md)列出了归档校验方法和系统要求。
+在[安装页](../../installation/installation.mdx)下载适合操作系统和 CPU 架构的安装包。NeuG Lite 包含嵌入式引擎、C 头文件和共享库。[安装包 README](https://github.com/alibaba/neug/blob/main/examples/c/README.md)列出了归档校验方法和系统要求。
 
 ### 链接 NeuG Lite
 
@@ -126,4 +126,4 @@ cmake --build example-build --config Release
 
 `neug_version()` 以 NUL 终止字符串的形式返回已加载库的产品版本。头文件中的 `NEUG_C_API_VERSION` 标识 C ABI。在同一个 ABI 版本内，现有的函数签名、常量和公共结构体布局保持稳定。新增的函数仍然需要发布一个导出该函数的库版本。对于 FFI 绑定，请使用与库同一发行版中 [公共头文件](https://github.com/alibaba/neug/blob/main/include/neug/c/neug.h) 里的类型和布局。
 
-用于配置、日志记录、访问模式、模式和结果格式化的扩展函数是在 v0.4.0 之后添加的。请使用源码构建或导出这些函数的较新版本包。
+如需配置、日志、显式访问模式、图模式查询、结果元数据、格式化和 `PROFILE` 指标，请使用 v0.4.1 或更新版本的 SDK。v0.4.0 的库未提供这些扩展函数。

@@ -10,8 +10,8 @@ NeuG 目前支持：
 | ---------- | -------- | ------------- |
 | `HNSW` | 对向量属性进行近似最近邻搜索 | [向量搜索](../extensions/vector_search.md) |
 | `FTS` | 对字符串属性进行 BM25 排序的全文搜索 | [全文搜索](../extensions/fts_search.md) |
-| `RANGE` | 对单个节点属性进行相等性、成员资格、范围和字符串前缀查询 | [范围索引](#range-indexes) |
-| `TEXT` | 对单个字符串属性进行字面子串、后缀、前缀、相等性和成员资格搜索 | [文本索引](#text-indexes) |
+| `RANGE` | 对单个节点属性进行等值、集合成员、范围和字符串前缀查询 | [范围索引](#范围索引) |
+| `TEXT` | 对单个字符串属性进行子串、后缀、前缀、等值和集合成员查询 | [文本索引](#文本索引) |
 
 请参阅各索引类型的文档，了解支持的属性、选项和查询表达式。
 
@@ -60,7 +60,7 @@ MATCH (e:Event) WHERE e.at >= DATETIME('2024-01-01 00:00:00')
   AND e.at < DATETIME('2024-02-01 00:00:00') RETURN e;
 ```
 
-对于单标签扫描，NeuG 优先使用带索引的 `=` 或 `IN` 谓词，而非不等式。否则，它会将针对一个已索引属性的多个不等式合并为一个范围。字符串比较区分大小写且为字面量匹配。NeuG 会在执行时为字面量和参数（如 `STARTS WITH $prefix`）计算前缀边界。例如，`uri STARTS WITH 'abc'` 使用 `uri >= 'abc' AND uri < 'abd'` 并保留原始谓词作为过滤器。空前缀和超过 `scan_threshold` 的候选集将回退到扫描。NULL 前缀不匹配任何行。对于 `ENDS WITH` 和 `CONTAINS`，请添加 [TEXT index](#text-indexes)。仅使用 RANGE 时，这些谓词仍可以过滤由另一个已索引谓词选出的候选项。`OR` 表达式不会拆分为单独的索引搜索，但可以过滤使用另一个 `AND` 子句选择的搜索结果。
+对于单标签扫描，NeuG 优先使用带索引的 `=` 或 `IN` 谓词，而非不等式。否则，它会将针对一个已索引属性的多个不等式合并为一个范围。字符串比较区分大小写且为字面量匹配。NeuG 会在执行时为字面量和参数（如 `STARTS WITH $prefix`）计算前缀边界。例如，`uri STARTS WITH 'abc'` 使用 `uri >= 'abc' AND uri < 'abd'` 并保留原始谓词作为过滤器。空前缀和超过 `scan_threshold` 的候选集将回退到扫描。RANGE 索引查找时，NULL 前缀不匹配任何行。v0.4.1 的[节点扫描](../cypher_manual/query_clauses/where_clause.md)在处理 NULL 参数时存在已知限制，请避免绑定 NULL 前缀。对于 `ENDS WITH` 和 `CONTAINS`，请添加 [TEXT 索引](#文本索引)。仅使用 RANGE 时，这些谓词仍可以过滤由另一个已索引谓词选出的候选项。`OR` 表达式不会拆分为单独的索引搜索，但可以过滤使用另一个 `AND` 子句选择的搜索结果。
 
 范围索引最适合相等性、`IN` 以及高选择性的范围查询。执行会在最多遍历 `scan_threshold + 1` 个候选项后停止 ART 遍历，并在运行带有完整谓词的原始扫描之前丢弃部分结果。恰好 `scan_threshold` 个候选项仍然可以使用索引。该预算适用于相等性和范围查询，并在不同的 `IN` 键之间共享。候选项在可见性和剩余过滤之前进行计数，因此过时的索引条目可能导致更早的保守回退。`0` 的阈值会强制对非空搜索执行全表扫描。它是一个小于 `SIZE_MAX` 的无符号整数行数，与索引一起持久化存储；要更改它，需删除并重新创建索引。回退仍然需要付出有界索引探测的代价；这是一个候选项预算，而非成本估算。
 
@@ -249,19 +249,19 @@ CALL optimize_indexes('hnsw');
 
 优化使用写事务。所有选定的索引一起发布其维护更改；失败会中止操作，而不是返回部分成功。在显式写事务内部，更改在该事务提交时提交。只读事务可以检查索引，但不能优化它们。
 
-有关何时优化 HNSW 索引的建议，请参阅 [Local Buffer 指南](../extensions/vector_search.md#when-and-how-to-optimize)。
+有关何时优化 HNSW 索引的建议，请参阅 [Local Buffer 指南](../extensions/vector_search.md#何时以及如何优化)。
 
 ## 索引加速查询
 
 索引的使用已集成到标准的 Cypher 查询中。根据索引类型，在查询中使用 `MATCH`、过滤或排序表达式以及 `LIMIT`。当存在符合条件的活动索引时，优化器会将匹配的扫描或 Top-K 操作重写为索引扫描。查询无需单独的索引搜索过程。
 
-[RANGE](#range-indexes) 和 [TEXT](#text-indexes) 可加速支持的 `WHERE` 谓词。[HNSW](../extensions/vector_search.md#vector-similarity-search) 能够识别 `ORDER BY` 中的向量距离表达式。有关使用 `bm25` 进行排名文本搜索的信息，请参阅 [全文搜索](../extensions/fts_search.md)。
+[RANGE](#范围索引) 和 [TEXT](#文本索引) 可加速支持的 `WHERE` 谓词。[HNSW](../extensions/vector_search.md#向量相似性搜索) 能够识别 `ORDER BY` 中的向量距离表达式。有关使用 `bm25` 进行排名文本搜索的信息，请参阅 [全文搜索](../extensions/fts_search.md)。
 
 ## 事务
 
 索引生命周期操作和索引数据变更与图数据变更参与同一事务：
 
-- `CREATE INDEX` 和 `DROP_INDEX` 操作在提交时原子性地对外可见。
+- `CREATE INDEX` 和 `DROP INDEX` 操作在提交时原子性地对外可见。
 - 插入、更新和删除操作会原子性地修改图属性及其对应的索引条目。
 - 被中止的事务既不会发布图数据变更，也不会发布其对应的索引变更。
 
