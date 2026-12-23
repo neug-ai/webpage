@@ -372,6 +372,13 @@
 <priority>0.7</priority>
 </url>
 <url>
+<loc>https://neug.io/docs/overview/releases</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/overview/releases" />
+<xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/overview/releases" />
+<changefreq>monthly</changefreq>
+<priority>0.7</priority>
+</url>
+<url>
 <loc>https://neug.io/docs/reference/c_api/connection</loc>
 <xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/reference/c_api/connection" />
 <xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/reference/c_api/connection" />
@@ -1161,6 +1168,13 @@
 <loc>https://neug.io/zh/docs/overview/introduction</loc>
 <xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/overview/introduction" />
 <xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/overview/introduction" />
+<changefreq>monthly</changefreq>
+<priority>0.7</priority>
+</url>
+<url>
+<loc>https://neug.io/zh/docs/overview/releases</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://neug.io/docs/overview/releases" />
+<xhtml:link rel="alternate" hreflang="zh" href="https://neug.io/zh/docs/overview/releases" />
 <changefreq>monthly</changefreq>
 <priority>0.7</priority>
 </url>
