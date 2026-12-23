@@ -1,25 +1,30 @@
 # DDL 子句
 
-DDL（数据定义语言）是一组专门用于模式管理的操作。NeuG 支持对模式中的节点、边及属性进行增、删、改操作。在创建与属性相关的模式时，用户可选择性地为属性指定默认值，以防止在数据导入过程中出现 `NULL` 字段。若未显式提供默认值，系统将自动赋予该类型所定义的默认值。
+DDL（数据定义语言）是一组专为模式管理设计的操作。NeuG 支持用于添加、删除和修改模式中的节点、边和属性的操作。在创建与属性相关的模式时，用户可以可选地为属性指定默认值，以防止在数据摄入期间出现 `NULL` 字段。如果未显式提供默认值，系统将自动分配定义的默认值。
 
-下表列出了每种受支持数据类型定义默认值的推荐语法，以及当未显式指定默认值时系统所采用的默认值。
+下表列出了为每种支持的数据类型定义默认值的推荐语法，以及在未提供显式默认值时系统分配的默认值。
 
-| 数据类型         | 默认值示例                                     | 系统默认值                         |
-|------------------|----------------------------------------------|--------------------------------------|
-| `INT32`          | `prop INT32 DEFAULT 0`                         | `0`                                  |
-| `INT64`          | `prop INT64 DEFAULT 0`                         | `0`                                  |
-| `UINT32`         | `prop UINT32 DEFAULT 0`                        | `0`                                  |
-| `UINT64`         | `prop UINT64 DEFAULT 0`                        | `0`                                  |
-| `DOUBLE`         | `prop DOUBLE DEFAULT 0.0`                      | `0.0`                                |
-| `FLOAT`          | `prop FLOAT DEFAULT 0.0`                       | `0.0`                                |
-| `STRING`         | `prop STRING DEFAULT ''`                       | `''`（空字符串）                      |
-| `DATE`           | `prop DATE DEFAULT DATE('1970-01-01')`         | `DATE('1970-01-01')`                 |
-| `TIMESTAMP`      | `prop TIMESTAMP DEFAULT TIMESTAMP('1970-01-01')` | `TIMESTAMP('1970-01-01')`         |
-| `INTERVAL`       | `prop INTERVAL DEFAULT INTERVAL('0 year 0 month 0 day')` | `INTERVAL('0 year 0 month 0 day')` |
-| `ARRAY`          | `prop INT32[3] DEFAULT [1, 2, 3]`              | 子类型默认值按固定长度重复填充，例如 `INT32[3]` 对应 `[0, 0, 0]` |
-| `LIST`           | `prop INT64[] DEFAULT CAST([1, 2, 3], 'INT64[]')` | `[]`（空列表）                        |
+| 数据类型         | 默认值示例                     | 系统默认值               |
+|-------------------|-------------------------------------------|------------------------------------|
+| `INT32`           | `prop INT32 DEFAULT 0`                    | `0`                                |
+| `INT64`           | `prop INT64 DEFAULT 0`                    | `0`                                |
+| `UINT32`          | `prop UINT32 DEFAULT 0`                   | `0`                                |
+| `UINT64`          | `prop UINT64 DEFAULT 0`                   | `0`                                |
+| `DOUBLE`          | `prop DOUBLE DEFAULT 0.0`                 | `0.0`                              |
+| `FLOAT`           | `prop FLOAT DEFAULT 0.0`                  | `0.0`                              |
+| `BOOL`            | `prop BOOL DEFAULT false`                 | `false`                            |
+| `STRING`          | `prop STRING DEFAULT ''`                  | `''`（空字符串）                |
+| `DATE`            | `prop DATE DEFAULT DATE('1970-01-01')`    | `DATE('1970-01-01')`               |
+| `TIMESTAMP`       | `prop TIMESTAMP DEFAULT TIMESTAMP('1970-01-01')` | `TIMESTAMP('1970-01-01')`    |
+| `INTERVAL`        | `prop INTERVAL DEFAULT INTERVAL('0 year 0 month 0 day')` | `INTERVAL('0 year 0 month 0 day')`         |
+| `ARRAY`           | `prop INT32[3] DEFAULT [1, 2, 3]` | 子默认值重复至固定长度，例如 `[0, 0, 0]` 对应 `INT32[3]` |
+| `LIST`             | `prop INT64[] DEFAULT CAST([1, 2, 3], 'INT64[]')` | `[]`（空列表）                  |
+| `STRUCT`          | `prop STRUCT(city STRING, zip INT32) DEFAULT {city: 'Hangzhou', zip: 310000}` | 每个字段的默认值 |
 
-更多用法请参见以下示例。
+[数据类型](data_types.md) 参考描述了属性类型，
+[CAST](expression/cast_func.md) 涵盖了显式转换。
+
+请参考以下示例以获取更多用法。
 
 ## 创建节点类型
 
@@ -175,7 +180,7 @@ id|tags
 2|[]
 ```
 
-有关数组类型与列表类型区别的更多细节，请参阅上方的 [数组属性](#array-properties) 小节。
+有关数组类型与列表类型区别的更多细节，请参阅上方的 [数组属性](#数组属性) 小节。
 
 ## 删除节点类型
 

@@ -15,25 +15,25 @@
 | 基本类型 | FLOAT | `0.0` | `RETURN CAST(3.14, 'FLOAT')` | `RETURN 3.14f` |
 | 基本类型 | DOUBLE | `0.0` | `RETURN 3.14159265359` | `RETURN 3.14159265359d` |
 | 基本类型 | BOOL | `false` | `RETURN true` | `RETURN true` |
-| 基本类型 | NULL | `null` | `RETURN null` | `RETURN null` |
+| 基本类型 | NULL | — | `RETURN null` | `RETURN null` |
 | 字符串 | VARCHAR | `''`（空字符串） | `RETURN 'Hello World'` | `RETURN 'Hello World'` |
 | 时间类型 | DATE | `1970-01-01` | `RETURN date('2022-06-06')` | `RETURN date('2022-06-06')` |
-| 时间类型 | DATETIME | `1970-01-01 00:00:00` | `RETURN timestamp('2022-06-06 12:00:00')` | `RETURN datetime('2022-06-06T12:00:00')` |
+| 时间类型 | DATETIME | `1970-01-01 00:00:00` | `RETURN datetime('2022-06-06 12:00:00')` | `RETURN datetime('2022-06-06T12:00:00')` |
 | 时间类型 | INTERVAL | `0 year 0 month 0 day`（零间隔） | `RETURN interval('1 year 2 month 3 day')` | `RETURN duration('P1Y2M3D')` |
 | 复合类型 | LIST | `[]`（空列表） | `RETURN [1, 2, 3]` | `RETURN [1, 2, 3]` |
-| 复合类型 | ARRAY | 固定大小的子元素默认值，例如 `INT32[3]` 的 `[0, 0, 0]` | 模式中的 `readings INT32[3]` | 不作为独立的固定大小类型支持 |
+| 复合类型 | ARRAY | 固定大小的子元素默认值，例如 `[0, 0, 0]` 对应 `INT32[3]` | 模式中的 `readings INT32[3]` | 不作为独立的固定大小类型支持 |
 | 复合类型 | STRUCT | 按字段的默认值 | 模式中的 `address STRUCT(city STRING, zip INT64)` | `MAP`（可变；参见 [STRUCT](#struct)） |
-| 模式类型 | NODE | `{}`（空节点） | `{_ID: 0, _LABEL: Person, id: 1, name: marko, age: 29}` | `(:Person {name: 'Alice', age: 30})` |
-| 模式类型 | REL | `{}`（空边） | `{_ID: 2, _LABEL: KNOWS, _SRC_LABEL: Person, _DST_LABEL: Person, _SRC_ID: 0, _DST_ID: 2, weight: 1.0}` | `[:KNOWS {weight: 1.0}]` |
-| 模式类型 | REPEATED PATH | `[]`（空路径） | `{_ID: 0, _LABEL: Person}, {_ID: 4294967298, _LABEL: CREATED, _SRC_LABEL: Person, _DST_LABEL: Person, _SRC_ID: 0, _DST_ID: 2}, {_ID: 2, _LABEL: Person}, {_ID: 4297064449, _LABEL: CREATED, _SRC_LABEL: Person, _DST_LABEL: Software, _SRC_ID: 2, _DST_ID: 72057594037927937}, {_ID: 72057594037927937, _LABEL: Software}` | `(:Person {name: "Kiefer", id: 4, age: 1992})-[:FOLLOWS]->(:Person {name: "Jack", id: 3, age: 1979})-[:FOLLOWS]->(:Person {name: "Kevin", id: 5, age: 1997})` |
+| 模式类型 | NODE | — | `{_ID: 0, _LABEL: Person, id: 1, name: marko, age: 29}` | `(:Person {name: 'Alice', age: 30})` |
+| 模式类型 | REL | — | `{_ID: 2, _LABEL: KNOWS, _SRC_LABEL: Person, _DST_LABEL: Person, _SRC_ID: 0, _DST_ID: 2, weight: 1.0}` | `[:KNOWS {weight: 1.0}]` |
+| 模式类型 | PATH | — | `{_ID: 0, _LABEL: Person}, {_ID: 4294967298, _LABEL: CREATED, _SRC_LABEL: Person, _DST_LABEL: Person, _SRC_ID: 0, _DST_ID: 2}, {_ID: 2, _LABEL: Person}, {_ID: 4297064449, _LABEL: CREATED, _SRC_LABEL: Person, _DST_LABEL: Software, _SRC_ID: 2, _DST_ID: 72057594037927937}, {_ID: 72057594037927937, _LABEL: Software}` | `(:Person {name: "Kiefer", id: 4, age: 1992})-[:FOLLOWS]->(:Person {name: "Jack", id: 3, age: 1979})-[:FOLLOWS]->(:Person {name: "Kevin", id: 5, age: 1997})` |
 
 ## 详细介绍
 
 ### 基础类型
 
 #### INT32
-- **描述**：32位有符号整数类型
-- **取值范围**：[-2,147,483,648, 2,147,483,647]
+- **描述**：32 位有符号整数类型
+- **范围**：[-2,147,483,648, 2,147,483,647]
 - **查询示例**：`RETURN CAST(42, 'INT32') AS int32_value;`
 
 #### UINT32
@@ -42,13 +42,14 @@
 - **查询示例**：`RETURN CAST(42, 'UINT32') AS uint32_value;`
 
 #### INT64
-- **描述**：64 位有符号整数类型，整数值的默认类型
+- **描述**：64 位有符号整数类型。当整数字面量在其范围内时，使用 INT64
 - **范围**：[-9,223,372,036,854,775,808, 9,223,372,036,854,775,807]
 - **查询示例**：`RETURN 9223372036854775807 AS int64_value;`
 
 #### UINT64
 - **描述**：64 位无符号整数类型
 - **范围**：[0, 18,446,744,073,709,551,615]
+- 大于 INT64_MAX 的正整数字面量会使用 UINT64，直至 UINT64_MAX。更大的正数字面量以及小于 INT64_MIN 的负数字面量将被拒绝
 - **查询示例**：`RETURN CAST(18446744073709551615, 'UINT64') AS uint64_value;`
 
 #### FLOAT
@@ -72,25 +73,35 @@
 
 ### 字符串类型
 
-我们目前仅支持 VARCHAR 类型的字符串。您可以使用 `VARCHAR(max_length)` 语法。其有效范围为 `max_length` 1 到 65535，默认值为 256。
-此外，您可以直接使用 STRING 来指定字符类型；STRING 等同于 VARCHAR(256)，即默认最大长度为 256 个字符的 varchar 类型。
+使用 `VARCHAR(max_length)` 声明一个最大字节长度在 1 到 65535 之间的字符串属性。`STRING` 等同于 `VARCHAR(256)`。该宽度适用于存储的属性。
 
 #### VARCHAR
-- **描述**：使用 UTF-8 编码的可变长度字符串
+- **描述**：采用 UTF-8 编码的可变长度字符串
 - **查询示例**：`RETURN 'Hello World' AS string_value;`
-- **长度**：可变，受系统限制，默认为 `256`
+- **长度**：可变。字符串属性默认最大长度为 256 字节
 
 ### 时间类型
 
 #### DATE
 - **描述**：用于存储日历日期的日期类型
 - **格式**：YYYY-MM-DD
+- **转换**：将 `DATETIME` 转换为 `DATE` 会丢弃一天中的时间部分，并保留 UTC 日历日期。
 - **查询示例**：`RETURN date('2022-06-06') AS date_value;`
 
 #### DATETIME
-- **描述**：日期和时间组合类型
-- **格式**：YYYY-MM-DD HH:MM:SS
-- **查询示例**：`RETURN timestamp('2022-06-06 12:00:00') AS datetime_value;`
+- **描述**：日期和时间类型的组合
+- **格式**：`YYYY-MM-DD HH:MM:SS`，可选带小数秒，以毫秒精度存储
+- **模式类型**：`DATETIME`；`TIMESTAMP` 和 `TIMESTAMP_MS` 是兼容的类型名称
+- **查询示例**：`RETURN datetime('2022-06-06 12:00:00') AS datetime_value;`
+
+在模式和类型转换中使用 `DATETIME`，并使用 `datetime(...)` 从字符串构造值。`timestamp(...)` 仍然可用。这些名称在内部使用相同的毫秒时间戳表示形式。显式 UTC 偏移量（如 `+08:00`）会被规范化为 UTC；原始时区不会被存储。尾部非空白文本将被拒绝。选择 `DATETIME` 不会改变时间戳精度。
+
+接受更高精度的小数输入并向下取整到毫秒，包括 Unix 纪元之前的值。列表、数组和结构体中的标量值和 DATETIME 字段遵循相同的解析和精度规则。
+
+```cypher
+CREATE NODE TABLE Event(id INT64 PRIMARY KEY, at DATETIME);
+RETURN CAST('2022-06-06 12:00:00.123', 'DATETIME');
+```
 
 #### INTERVAL
 - **描述**：INTERVAL 类型表示持续时间或时间间隔，由以下字段组成：`year`、`month`、`day`、`hour`、`minute`、`second`、`millisecond` 和 `microsecond`。INTERVAL 类型支持两种主要格式来指定值：
@@ -127,25 +138,27 @@ RETURN date('2024-02-01') + interval('1 month'),
 
 ### 复合类型
 
-#### 列表
-- **描述**：具有异构类型的有序值集合
+#### LIST
+- **描述**：有序、可变长度的集合，其元素共享相同的子类型
 - **查询示例**：`RETURN [1, 2, 3] AS list_value;`
 
-下表展示了 LIST 支持的所有组件类型：
+以下是 LIST 元素类型的示例。
 
 | 类别 | 类型 | 示例 |
 |----------|------|---------|
 | 数值型 | INT32, INT64, UINT32, UINT64, DOUBLE, FLOAT | `RETURN [1, 2, 3.0];` |
-| 字符串 | VARCHAR | `RETURN ['marko', 'josh'];` |
-| 日期 | DATE, DATETIME | `RETURN [date('2011-01-25'), timestamp('2011-01-25 11:20:33')];` |
+| 字符串型 | VARCHAR | `RETURN ['marko', 'josh'];` |
+| 时间型 | DATE, DATETIME, INTERVAL | `RETURN [datetime('2011-01-25 11:20:33'), datetime('2011-01-26 11:20:33')];` |
 | 布尔型 | BOOL | `RETURN [true, false];` |
-| 复合类型 | LIST | `RETURN [[1, 2], [4, 5]];` |
+| 复合类型 | LIST, ARRAY, STRUCT | `RETURN [[1, 2], [4, 5]];` |
 
 **关于 LIST 组件类型的重要说明**： 
 
+持久化的列表属性最多可包含 65,535 个元素。在将列表字面量作为属性值写入时，请使用显式转换，例如 `CAST([1, 2, 3], 'INT64[]')`。
+
 包含兼容数值类型的方括号字面量会自动将其元素转换为共同的数值类型。例如，`RETURN [1, 2.5]` 返回 `[1.0, 2.5]`。数值字面量中的 NULL 元素会继承该共同类型，因此 `RETURN [1.0, NULL]` 会保留 NULL 而无需显式转换。
 
-其他异构字面量通过元组数据类型得到支持。以下是一些示例：
+当元素没有共同类型时，方括号表达式会生成一个元组。元组的每个位置都有其自己的类型。
 
 在单个列表中混合不同的原始类型：
 ```cypher
@@ -163,18 +176,17 @@ MATCH (n:Person) RETURN [["name", n.name], ["age", n.age]];
 ```
 
 **关键技术细节：**
-- NeuG 中的列表可以包含不同数据类型的元素（异构列表）
 - 兼容的数值元素使用共同的数值类型；其他异构元素使用内部元组数据类型支持
-- 类型转换在可能时自动处理，包括根据同一字面量中的数值元素对 NULL 元素进行类型推断
+- 在可能的情况下自动处理类型转换，包括根据同一字面量中的数值元素对 NULL 元素进行类型推断
 - 完全支持用于复杂数据结构的嵌套列表
 - 系统在允许列表组成灵活性的同时保持类型安全
 
-#### ARRAY
+#### 数组
 - **描述**：固定大小的有序集合，其元素共享声明的子类型
-- **语法**：使用 `T[N]`，其中 `T` 为子类型，`N` 为正整数固定长度
+- **语法**：使用 `T[N]`，其中 `T` 是子类型，`N` 是正整数固定长度
 - **查询示例**：`CREATE NODE TABLE Sensor(id INT64, readings INT64[3], PRIMARY KEY(id));`
 
-`ARRAY` 是 NeuG 中 `LIST` 的固定大小对应类型。`T[]` 声明一个可变长度列表，而 `T[N]` 声明一个恰好包含 `N` 个元素的数组。数组字面量使用与列表相同的方括号语法；声明的模式或其他类型上下文决定该值是作为 `LIST` 还是 `ARRAY` 存储。`CAST` 并非通用的 `LIST`/`ARRAY` 兼容机制。
+`ARRAY` 是 NeuG 中对应于 `LIST` 的固定大小版本。`T[]` 声明一个可变长度列表，而 `T[N]` 声明一个恰好包含 `N` 个元素的数组。数组字面量使用与列表相同的方括号语法；声明的模式或其他类型化上下文决定该值是存储为 `LIST` 还是 `ARRAY`。当元素兼容时，显式的 `CAST` 可以在两者之间进行转换。
 
 ```cypher
 CREATE NODE TABLE Sensor(
@@ -196,7 +208,7 @@ CREATE REL TABLE Knows(
 );
 ```
 
-多维数组通过链式拼接固定长度来编写。`INT32[2][3]` 表示一个包含 3 个元素的外部数组，其中每个元素都是一个 `INT32[2]` 数组：
+多维数组通过链式指定固定长度来编写。`INT32[2][3]` 表示一个包含 3 个元素的外部数组，其中每个元素都是一个 `INT32[2]` 数组：
 
 ```cypher
 CREATE NODE TABLE Matrix(
@@ -209,11 +221,11 @@ CREATE (m:Matrix {id: 1, grid: [[1, 2], [3, 4], [5, 6]]});
 ```
 
 **关键技术细节：**
-- 数组值在每个固定大小维度上必须匹配声明的长度
-- 在 `CREATE` 期间缺失或为 `NULL` 的数组属性，其每个元素将使用子类型的默认值
+- 数组值必须在每个固定大小维度上匹配声明的长度
+- 在 `CREATE` 期间缺失或为 `NULL` 的数组属性会对每个元素使用子类型的默认值
 - 支持在 DDL 中使用显式数组默认字面量，例如 `prop INT32[3] DEFAULT [1, 2, 3]`
-- `RETURN`、等值过滤、从零开始的索引、`SET`、`MERGE`、`collect()` 和 `UNWIND` 均支持数组值属性
-- `CAST` 不会在 `LIST` 和 `ARRAY` 之间进行转换；数组属性值的类型由感知模式的编译器上下文决定
+- `RETURN`、相等性过滤、从零开始的索引、`SET`、`MERGE`、`collect()` 和 `UNWIND` 支持数组值属性
+- 显式转换为 `T[N]` 需要恰好 `N` 个元素
 - 尚不支持将现有数组属性设置为 `NULL`
 
 #### STRUCT

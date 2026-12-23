@@ -94,14 +94,16 @@ sudo dnf -y install git python3 python3-pip cmake gcc-c++ make
 
 ### 使用 Python 构建 NeuG
 
-环境准备就绪后，即可开始使用 Python 构建 NeuG 并使用 Python 客户端。
+环境准备就绪后，您可以继续使用 Python 构建 NeuG 并使用 Python 客户端。
 
-**构建模式**：NeuG 在 `<repo>/build/` 目录下使用单一的根构建树。核心引擎仅编译一次，生成共享库 `libneug.{dylib,so}`，每种语言绑定（目前为 Python；未来为 Node/Rust）都会构建各自的 `.so` 文件，并动态链接到同一个核心库。核心引擎不会针对每种绑定进行独立构建。
+**构建模型**：NeuG 在 `<repo>/build/` 处使用单一的根构建树。核心引擎被编译为一个共享库 `libneug.{dylib,so}`，每种语言绑定（目前为 Python；未来支持 Node/Rust）会构建自己的 `.so`，并动态链接到同一个核心库。核心部分没有针对每种绑定的单独构建。
+
+NeuG 特定的版本、协议、分配器和测试定义的作用域限定于核心及其使用者，而不包含捆绑的第三方库。更改这些定义可以重新构建 NeuG，而不会使无关的第三方对象失效。为了进行增量构建，请保持编译器、构建类型和依赖选项稳定：更改这些选项可能仍需要重新构建依赖项。CMake 使用者应链接 `neug::neug`，以继承 NeuG 公共头文件所需的分配器和测试定义。
 
 ```
 <repo>/build/
-├── src/libneug.{dylib,so}             # 核心，仅构建一次
-└── tools/python_bind/neug_py_bind*.so # 绑定，链接至核心
+├── src/libneug.{dylib,so}             # core, built once
+└── tools/python_bind/neug_py_bind*.so # binding, links to core
 ```
 
 #### 用于开发目的
@@ -172,25 +174,25 @@ target_link_libraries(my_app PRIVATE neug::neug)
 
 #### 构建选项
 
-您可以通过设置以下环境变量来自定义构建过程：
+您可以通过指定以下环境变量来设置不同选项，从而自定义构建过程：
 
 ```bash
-export BUILD_EXECUTABLES=ON/OFF # 启用或禁用工具可执行文件的构建
-export BUILD_HTTP_SERVER=ON/OFF # 在 NeuG 中启用或禁用 HTTP 服务器支持
-export WITH_MIMALLOC=ON/OFF # 决定是否使用 mimalloc 替代 glibc 默认的 malloc
-export ENABLE_BACKTRACES=ON/OFF # 将 NeuG 库与 cpptrace 链接，以便在发生异常时提供详细的堆栈跟踪信息
-export BUILD_TYPE=DEBUG/RELEASE # 设置 CMake 构建类型
-export BUILD_TEST=ON/OFF # 启用或禁用测试套件的构建
+export BUILD_EXECUTABLES=ON/OFF # Toggle building utility executables
+export BUILD_HTTP_SERVER=ON/OFF # Enable or disable HTTP server support in NeuG
+export WITH_MIMALLOC=ON/OFF # Decide whether to use mimalloc instead of the default malloc from glibc
+export ENABLE_BACKTRACES=ON/OFF # Link NeuG libraries with cpptrace for detailed stack trace on exceptions
+export BUILD_TYPE=DEBUG/RELEASE # Set the CMake build type
+export BUILD_TEST=ON/OFF # Toggle the building of test suites
 ```
 
-可分发的构建产物（例如 Python wheel 包、npm tarball 包以及发布镜像）需通过设置 `NEUG_PACKAGE_BUILD=ON` 和 `NEUG_NATIVE_ARCH=OFF` 来构建。**请勿**在构建分发包时启用原生 CPU 调优。
+Python wheel、npm tarball 和发布镜像等可分发构件是使用 `NEUG_PACKAGE_BUILD=ON` 和 `NEUG_NATIVE_ARCH=OFF` 构建的。请勿在包构建中启用原生 CPU 调优。
 
-仅针对本地源码构建时，可启用主机特定的 CPU 调优，方法如下：
+仅针对本地源码构建，使用以下命令启用主机特定的 CPU 调优：
 
 ```bash
 NEUG_NATIVE_ARCH=ON make cpp-build
 NEUG_PACKAGE_BUILD=OFF NEUG_NATIVE_ARCH=ON make -C tools/python_bind build
-NEUG_NATIVE_ARCH=ON make -C tools/nodejs_bind dev
+NEUG_NATIVE_ARCH=ON make node-dev NEUG_NODEJS_SOURCE_DIR=../neug-nodejs
 ```
 
 ##### 轻量版构建
@@ -268,44 +270,24 @@ make full-check
 
 ### 使用 Node.js 构建 NeuG
 
-我们还提供了一个 Node.js 客户端。两个客户端共享位于 `<repo>/build/`。
-如果您已经使用 Python 构建过 NeuG，则库 `libneug.{dylib,so}` 可以共享。
+[Node.js SDK](https://github.com/neug-ai/neug-nodejs) 在单独的仓库中维护。它可以链接到已安装的 C SDK，或者与 Python 绑定共享核心构建树。
 
-> **注意**：Node.js 绑定仅支持 **AP 模式**。直接从 Node.js 进程暴露原始 HTTP 端口以运行 TP 模式被视为一种危险做法——它绕过了生产服务器在合适的反向代理或网关后应具备的典型安全层（身份验证、TLS 终止、限流等）。因此，`serve()` / `Session` API 已被有意从 Node.js 绑定中移除。
-如果您确实需要 TP 模式，请使用 **C++** 或 **Python** 绑定部署专用的 NeuG 服务器，然后通过标准 HTTP 客户端从 Node.js 进行连接。
+> **注意**：Node.js 绑定仅支持 **AP 模式**。直接从 Node.js 进程暴露原始 HTTP 端口以运行 TP 模式被视为一种危险的做法——它绕过了生产服务器在适当的反向代理或网关后应具备的典型安全层（身份验证、TLS 终止、速率限制等）。因此，`serve()` / `Session` API 已从 Node.js 绑定中有意移除。
+如果您确实需要 TP 模式，请使用 **C++** 或 **Python** 绑定部署专用的 NeuG 服务器，然后通过标准 HTTP 客户端从 Node.js 连接到该服务器。
 
-#### 用于开发目的
+#### 源码构建
 
-从仓库根目录：
+从 NeuG core 检出目录中，获取 core 所锁定的 Node.js SDK 版本。
+
 ```bash
-make node-dev
+git clone https://github.com/neug-ai/neug-nodejs.git ../neug-nodejs
+git -C ../neug-nodejs checkout --detach "$(cat .github/nodejs-sdk-revision)"
+make node-dev NEUG_NODEJS_SOURCE_DIR=../neug-nodejs
 ```
 
-或从 `tools/nodejs_bind/`:
-```bash
-cd tools/nodejs_bind && make dev
-```
+`make node-dev` 会安装 npm 依赖项，在 core 构建树中进行构建，并将插件暂存到 SDK 检出目录中。要创建 npm 平台 tarball，请运行 `make node-pack NEUG_NODEJS_SOURCE_DIR=../neug-nodejs`。
 
-`make dev` 处理所有操作：安装 npm 依赖（如果已安装则跳过），
-配置 cmake（如果未更改，cmake 会在内部重用缓存）、构建并暂存
-产物。可安全重复运行。
-
-然后 Node.js 可以自动加载这些模块：
-```bash
-cd tools/nodejs_bind
-const { Database } = require('neug');
-```
-
-#### 构建 NPM 包
-
-NPM 包将被写入 `tools/nodejs_bind/neug-<version>-<platform>-<arch>.tgz`，其中包含 `neug_node_bind.node` 和 `libneug.{dylib, so}`。
-软件包构建始终配置为可移植构建。
-```bash
-make node-pack
-
-# 或：
-cd tools/nodejs_bind && make pack
-```
+有关使用预构建 C SDK 进行构建的说明，请参阅 [SDK 构建指南](https://github.com/neug-ai/neug-nodejs#building)。
 
 ### 常见问题
 
