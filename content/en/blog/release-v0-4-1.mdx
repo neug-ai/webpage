@@ -1,0 +1,285 @@
+---
+title: 'NeuG v0.4.1: CONTAINS 236× Faster — and a Graph Database in Your Phone'
+description: >-
+  NeuG v0.4.1 is out. The changes concentrate in two areas. On the query side, a
+  new ART-backed index family (`RANGE` and `TEXT`) takes `CONTAINS 'abcd'` over
+  100,000 path strings from 18.9 ms down to 0.08 ms, and unindexed scans get
+  rough...
+date: '2026-12-24'
+author: NeuG Team
+category: release
+tags:
+  - NeuG
+  - release
+  - v0.4.1
+  - full-text search
+  - Cypher
+  - graph database
+  - GDS
+translationKey: release-v0-4-1
+draft: false
+aliases: []
+cover: /images/blog/release-v0-4-1/banner_en.png
+locale: en
+---
+![Article cover](/images/blog/release-v0-4-1/banner_en.png)
+
+NeuG v0.4.1 is out. The changes concentrate in two areas. On the query side, a new ART-backed index family (`RANGE` and `TEXT`) takes `CONTAINS 'abcd'` over 100,000 path strings from 18.9 ms down to 0.08 ms, and unindexed scans get roughly an order of magnitude faster too. On the ecosystem side, NeuG Lite now supports Android and iOS natively, and an official Rust crate is published: just `cargo add neug`. Indexes first, phones second.
+
+---
+
+## The Data: A Document Graph
+
+All examples below share one dataset — 8 document nodes with a path `uri` and a `year`:
+
+```python
+from neug import Database
+
+db = Database("doc-graph", mode="w")
+conn = db.connect()
+conn.execute(
+    "CREATE NODE TABLE Doc(id INT64, uri STRING, year INT64, PRIMARY KEY(id))"
+)
+data = [
+    (0, "docs/2024/report.pdf", 2024),
+    (1, "docs/2024/数据集.csv", 2024),
+    (2, "docs/2025/数据集说明.pdf", 2025),
+    (3, "docs/2025/notes.txt", 2025),
+    (4, "imgs/2025/photo.png", 2025),
+    (5, "docs/2026/abcd.txt", 2026),
+    (6, "docs/2026/abcXbcd.txt", 2026),
+    (7, "docs/2026/plan.pdf", 2026),
+]
+for i, uri, year in data:
+    conn.execute(
+        "CREATE (:Doc {id: $id, uri: $uri, year: $year})",
+        parameters={"id": i, "uri": uri, "year": year},
+    )
+```
+
+In real workloads these nodes number in the hundreds of thousands or millions. Without an index, `WHERE n.uri CONTAINS '数据集'` can only scan row by row.
+
+## RANGE Indexes: Numbers, Dates, String Prefixes
+
+`RANGE` indexes cover equality, `IN`, and ordered comparisons (`<` `<=` `>` `>=`). Key types include all integer types, `FLOAT`/`DOUBLE`, plus `STRING`, `DATE`, and `DATETIME` ([#1282](https://github.com/alibaba/neug/pull/1282), [#1294](https://github.com/alibaba/neug/pull/1294)). Under the hood is a homegrown ART (adaptive radix tree); indexes persist with checkpoints and are maintained synchronously on writes — reopen the database and they're still there, no rebuild ([#1240](https://github.com/alibaba/neug/pull/1240)).
+
+```python
+conn.execute("CREATE INDEX doc_year ON Doc USING RANGE (year)")
+print([list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.year >= 2025 AND n.year < 2026 "
+    "RETURN n.id ORDER BY n.id")])
+```
+
+Output:
+
+```text
+[[2], [3], [4]]
+```
+
+String prefixes use the index too: `STARTS WITH 'docs/2025/'` is turned into ordered bounds (a prefix interval like `uri >= 'docs/2025/' AND uri < 'docs/20250'`), a range scan fetches candidates, and the original predicate stays on as a residual filter ([#1294](https://github.com/alibaba/neug/pull/1294)):
+
+```python
+conn.execute("CREATE INDEX doc_uri ON Doc USING RANGE (uri)")
+print([list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.uri STARTS WITH 'docs/2025/' "
+    "RETURN n.id ORDER BY n.id")])
+```
+
+Output:
+
+```text
+[[2], [3]]
+```
+
+### Parameterized Prefixes: Bounds Follow the Parameter
+
+This release fixes a classic prepared-statement pitfall: `STARTS WITH $prefix` used to scan even with an index in place. Now it uses the index, and the bounds are **re-derived from the current parameter value on every execution** — a cached plan never freezes the first parameter it saw ([#1307](https://github.com/alibaba/neug/pull/1307)):
+
+```python
+q = "MATCH (n:Doc) WHERE n.uri STARTS WITH $prefix RETURN n.id ORDER BY n.id"
+print("prefix='docs/2024/':", [list(r) for r in conn.execute(q, parameters={"prefix": "docs/2024/"})])
+print("prefix='imgs/':", [list(r) for r in conn.execute(q, parameters={"prefix": "imgs/"})])
+```
+
+Output:
+
+```text
+prefix='docs/2024/': [[0], [1]]
+prefix='imgs/': [[4]]
+```
+
+Same cached query, different parameter, different result.
+
+## TEXT Indexes: Unicode Substring Matching, No Extension Required
+
+`TEXT` builds a Unicode n-gram index on a single string property and accelerates native Cypher predicates — `=`, `IN`, `STARTS WITH`, `ENDS WITH`, `CONTAINS` — **with no FTS extension to install** ([#1310](https://github.com/alibaba/neug/pull/1310)). It's different from FTS in purpose: FTS is tokenized full-text search; TEXT accelerates the string predicates themselves, and the results are **identical to a full scan** — just faster.
+
+```python
+conn.execute("CREATE INDEX doc_text ON Doc USING TEXT (uri)")
+print("CONTAINS '数据集':", [list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.uri CONTAINS '数据集' RETURN n.id ORDER BY n.id")])
+print("ENDS WITH '.pdf':", [list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.uri ENDS WITH '.pdf' RETURN n.id ORDER BY n.id")])
+```
+
+Output:
+
+```text
+CONTAINS '数据集': [[1], [2]]
+ENDS WITH '.pdf': [[0], [2], [7]]
+```
+
+The idea in one sentence: strings are split into overlapping Unicode n-grams stored in the ART (default `ngram_size = 3`); a query intersects the posting lists to get candidates, then **re-verifies the original predicate on every candidate**. That re-verification is what keeps semantics correct — `abcXbcd` contains every trigram of `abcd` but not the contiguous substring, so it gets filtered out:
+
+```python
+print([list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.uri CONTAINS 'abcd' RETURN n.id ORDER BY n.id")])
+```
+
+Output (only id=5, `abcd.txt`; id=6, `abcXbcd.txt`, does not false-match):
+
+```text
+[[5]]
+```
+
+Chinese is split by Unicode code point, so `CONTAINS '数据集'` benefits the same way; malformed UTF-8 values have a reserved posting as a safety net and never silently disappear.
+
+### Measured Numbers
+
+100,000 synthetic paths (Apple M3 Pro, warm cache, median of 31 runs; measurements from [#1310](https://github.com/alibaba/neug/pull/1310)):
+
+| Predicate | Matches | No index | With index | Speedup |
+|---|---:|---:|---:|---:|
+| `CONTAINS 'abcd'` | 100 | 18.91 ms | 0.080 ms (TEXT) | ~236× |
+| `ENDS WITH '.pdf'` | 1000 | 18.73 ms | 0.326 ms (TEXT) | ~57× |
+| `STARTS WITH 't42/'` | 1000 | 18.75 ms | 0.359 ms (RANGE) | ~52× |
+| `CONTAINS '数据集'` | 1000 | 18.68 ms | 0.316 ms (TEXT) | ~59× |
+
+The boundaries, stated plainly: **short patterns** (shorter than `ngram_size`) and **very common patterns** (like a `.txt` suffix present on 99% of rows) see no benefit and fall back to scans. Building indexes has a cost: on 100,000 nodes, RANGE takes ~78 ms and TEXT ~1.1 s — TEXT suits read-heavy workloads with diverse patterns. When both indexes exist on the same property, `=`/`IN`/`STARTS WITH` prefer RANGE; `ENDS WITH`/`CONTAINS` prefer TEXT.
+
+## Budgeted Fallback: Indexes Never Silently Drop Results
+
+Index scans have a candidate budget, `scan_threshold` (default 10000, persisted with the index metadata). When candidates exceed the budget, the engine **discards the partial result and falls back to a full scan with the complete predicate** — slower is fine, wrong is not ([#1297](https://github.com/alibaba/neug/pull/1297)). Set the budget to 2 and check:
+
+```python
+conn.execute("DROP INDEX doc_year")
+conn.execute("CREATE INDEX doc_year_tiny ON Doc USING RANGE (year) WITH (scan_threshold = 2)")
+print([list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.year >= 2024 RETURN n.id ORDER BY n.id")])
+```
+
+All 8 rows match, far beyond the budget, and the result is still complete:
+
+```text
+[[0], [1], [2], [3], [4], [5], [6], [7]]
+```
+
+Two more performance refinements: constant `IN` queries no longer rebuild the collection per row ([#1304](https://github.com/alibaba/neug/pull/1304)), and the index candidate collection path is leaner, cutting latency another 44–58% at 1–5% match rates ([#1306](https://github.com/alibaba/neug/pull/1306)). PROFILE shows which index operator ran (`RangeIndexScanOpr` / `TextIndexScanOpr`):
+
+```python
+res = conn.execute("PROFILE MATCH (n:Doc) WHERE n.uri CONTAINS '数据集' RETURN n.id")
+print(res.get_profile_text())
+```
+
+## No Index? Scans Got Faster Too
+
+Not every property deserves an index. Unindexed scans are broadly faster this release: parameterized predicates, reversed operand order like `$value = n.uri`, string predicates, and large-list `IN` all take a fast path now ([#1314](https://github.com/alibaba/neug/pull/1314)). Measured on 100,000 unindexed rows (single thread, median):
+
+| Predicate | Before | v0.4.1 |
+|---|---:|---:|
+| `$value = n.uri` (reversed equality) | 11.15 ms | 0.237 ms |
+| `n.uri STARTS WITH $value` | 14.93 ms | 0.237 ms |
+| `n.uri CONTAINS $value` | 15.49 ms | 0.430 ms |
+| `INT64 IN` 64-element parameter list | 22.38 ms | 0.224 ms |
+
+The combined message: **with an index, orders of magnitude; without one, still several-fold to a hundred-fold**. Query semantics are unchanged.
+
+---
+
+## In the Same Release, NeuG Fits in Your Phone
+
+### Android / iOS + Flutter
+
+NeuG Lite now cross-compiles for four mobile targets ([#1296](https://github.com/alibaba/neug/pull/1296)): Android ARM64/x86_64 (API 24+) and iOS ARM64 devices and simulators (iOS 15+). Full-text search (FTS) and graph algorithms (GDS) are **statically built into the mobile libraries** — no dynamic extension loading on the phone. The Dart SDK, Flutter example, and integration tests live in [neug-ai/neug-dart](https://github.com/neug-ai/neug-dart); CI runs them for real on emulators and simulators: database reopen, Chinese full-text search, BFS, transaction rollback.
+
+In a Flutter app it looks like this (Dart 3.10+ / Flutter 3.38+; example from the SDK repo README):
+
+```dart
+import 'package:neug/neug.dart';
+
+Future<void> readExample(String appDatabaseDirectory) async {
+  final db = await NeugDatabase.open(appDatabaseDirectory);
+  try {
+    final result = await db.query(
+      r"RETURN CAST($id, 'INT64');",
+      parameters: {'id': 42},
+    );
+    print(result.rows); // [[42]]
+  } finally {
+    await db.close();
+  }
+}
+```
+
+`query()` handles reads and writes; `transaction()` commits on success and rolls back on a thrown error; database operations run in a background isolate so the UI never blocks. The SDK repo's Flutter example writes two photo descriptions, reopens the database, and displays (output recorded in the README):
+
+```text
+灯塔: 海边有一座红色灯塔
+BFS: 0, 1
+```
+
+That opens up a new class of applications: **on-device knowledge graphs** — semantic photo search, offline document Q&A, relationship reasoning on the device, with data that never leaves the phone.
+
+### Rust: cargo add neug
+
+The Rust crate `neug` is now on crates.io ([#1271](https://github.com/alibaba/neug/pull/1271), [#1298](https://github.com/alibaba/neug/pull/1298)): a synchronous, safe embedded API with local connections, parameterized Cypher, transactions, and typed result readers. Rust 1.85+; by default it downloads the **version-matched** prebuilt Lite C SDK, verifies its SHA-256, and links it — no local C++ build:
+
+```rust
+use neug::{Database, Params, Result};
+
+fn main() -> Result<()> {
+    let mut db = Database::temporary()?;
+    {
+        let mut connection = db.connect()?;
+        let mut params = Params::new();
+        params.insert("answer", 42_i64);
+        let result = connection.query_with("RETURN CAST($answer, 'INT64')", &params)?;
+        assert_eq!(result.row(0)?.get::<i64>(0)?, 42);
+    }
+    db.close()
+}
+```
+
+(Example from `examples/basic.rs` in the neug-rust repo.) `Database::open` opens a persistent database, `Connection::transaction` commits/rolls back automatically, and `NEUG_C_API_DIR` can point at a local SDK. v0.4.1 is the first release where the crate and SDK versions ship aligned — what `cargo add neug` downloads is the matching SDK.
+
+### Node.js and the C SDK
+
+Node.js users carry on as before: `npm install @neug-ai/neug` (Node.js ≥ 20); the package name, platform support, and Worker database sharing all work the same. C/C++ users get a more complete C API this release, and the release artifacts now include a full C SDK with extensions ([#1272](https://github.com/alibaba/neug/pull/1272), [#1300](https://github.com/alibaba/neug/pull/1300)). Every language SDK is built and verified against the same-version core before release, then verified again through the real installation path afterwards ([#1313](https://github.com/alibaba/neug/pull/1313)).
+
+## Also Worth Mentioning
+
+- `DATETIME` is now a public type with a `datetime(string)` constructor; the `TIMESTAMP` alias stays compatible ([#1278](https://github.com/alibaba/neug/pull/1278)). DATE casts normalize to UTC calendar days and are idempotent under repeated casting ([#1303](https://github.com/alibaba/neug/pull/1303)).
+- `WITH ... WHERE ... AND EXISTS {...}` now returns results instead of failing ([#1285](https://github.com/alibaba/neug/pull/1285)).
+- New `CALL DB_VERSION()`: returns `engine_version` and `max_data_version`; checkpoints that are too new are rejected with a clear upgrade message ([#1275](https://github.com/alibaba/neug/pull/1275)).
+- Java transactions expose their expiration via `Transaction.getExpiresAt()`; expired transactions throw `TransactionExpiredException` ([#1279](https://github.com/alibaba/neug/pull/1279)).
+- Concurrent read-only opens from multiple processes no longer interfere with each other ([#1287](https://github.com/alibaba/neug/pull/1287)); bulk COPY imports are faster ([#1288](https://github.com/alibaba/neug/pull/1288)).
+- The docs site gains a platform installation chooser (language × OS, [#1270](https://github.com/alibaba/neug/pull/1270)); Windows ARM64 prebuilt packages require an ARM64 build of Python ≥ 3.11 ([#1280](https://github.com/alibaba/neug/pull/1280)).
+
+## Try It
+
+```bash
+pip install neug --upgrade        # Python
+npm install @neug-ai/neug         # Node.js (>= 20)
+cargo add neug                    # Rust (>= 1.85)
+```
+
+RANGE and TEXT are native indexes — no extension to INSTALL, just upgrade and create indexes. For Flutter/Dart and the C SDK, see the installation chooser on the docs site. The full change list (33 PRs) is in the GitHub Release.
+
+---
+
+**About NeuG**
+
+NeuG is an embedded graph database for AI workloads, unifying vector, full-text, and graph retrieval in one engine that runs inside your application or as a service. It natively supports Linux / macOS / Windows (x86_64 and arm64), and as of this release, Android / iOS too. Open source — try it and contribute:
+
+- GitHub: https://github.com/alibaba/neug
+- Release notes: https://github.com/alibaba/neug/releases/tag/v0.4.1
