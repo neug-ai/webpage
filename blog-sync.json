@@ -155,6 +155,21 @@
         "zh/cover.png",
         "zh/dependency-impact.png"
       ]
+    },
+    "release-v0.4.1": {
+      "siteSlug": "release-v0-4-1",
+      "commit": "1dbf1ed785d2079a4e0a3fc65705930e643cf78e",
+      "sourceHash": "f526e3e0f375b24ad6e31b7a93c149cb45c95e1f9fca05fc20c3d2166d4b32f0",
+      "chineseSourceFile": "mother.md",
+      "chineseSourceHash": "047ee7eca566e877de7d05ae1a2d0901e0f43b0f5b82dce431055afee2cb5624",
+      "fingerprint": "65f612ae1c49dcfebbc76cf3952488842dbc8e40d834a0533eeee5daecb6cb0b",
+      "syncSchemaVersion": "3",
+      "date": "2026-12-24",
+      "syncedAt": "2026-12-24T07:08:50.697Z",
+      "assets": [
+        "banner_en.png",
+        "banner_zh.png"
+      ]
     }
   }
 }

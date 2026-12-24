@@ -1,0 +1,275 @@
+---
+title: NeuG v0.4.1：CONTAINS 快 236 倍，还把图数据库装进了手机
+description: >-
+  NeuG v0.4.1 正式发布。这一版的变化集中在两处。查询侧，新的 RANGE 与 TEXT 索引让 10 万条路径上的 `CONTAINS
+  'abcd'` 从 18.9 ms 降到 0.08 ms，没有索引的扫描也普遍快了一个数量级。生态侧，NeuG Lite 新增了 Android 与 iOS
+  原生支持，Rust 官方 crate 也上架了，`cargo add neug` 即可使用。先讲索引，再讲手机。
+date: '2026-12-24'
+author: NeuG Team
+category: release
+tags:
+  - NeuG
+  - release
+  - v0.4.1
+  - full-text search
+  - Cypher
+  - graph database
+  - GDS
+translationKey: release-v0-4-1
+draft: false
+aliases: []
+cover: /images/blog/release-v0-4-1/banner_zh.png
+locale: zh
+---
+![文章封面](/images/blog/release-v0-4-1/banner_zh.png)
+
+NeuG v0.4.1 正式发布。这一版的变化集中在两处。查询侧，新的 RANGE 与 TEXT 索引让 10 万条路径上的 `CONTAINS 'abcd'` 从 18.9 ms 降到 0.08 ms，没有索引的扫描也普遍快了一个数量级。生态侧，NeuG Lite 新增了 Android 与 iOS 原生支持，Rust 官方 crate 也上架了，`cargo add neug` 即可使用。先讲索引，再讲手机。
+
+---
+
+## 先看数据：一个文档图
+
+下面所有示例共用同一份数据——8 个文档节点，属性是路径 `uri` 和年份 `year`：
+
+```python
+from neug import Database
+
+db = Database("doc-graph", mode="w")
+conn = db.connect()
+conn.execute(
+    "CREATE NODE TABLE Doc(id INT64, uri STRING, year INT64, PRIMARY KEY(id))"
+)
+data = [
+    (0, "docs/2024/report.pdf", 2024),
+    (1, "docs/2024/数据集.csv", 2024),
+    (2, "docs/2025/数据集说明.pdf", 2025),
+    (3, "docs/2025/notes.txt", 2025),
+    (4, "imgs/2025/photo.png", 2025),
+    (5, "docs/2026/abcd.txt", 2026),
+    (6, "docs/2026/abcXbcd.txt", 2026),
+    (7, "docs/2026/plan.pdf", 2026),
+]
+for i, uri, year in data:
+    conn.execute(
+        "CREATE (:Doc {id: $id, uri: $uri, year: $year})",
+        parameters={"id": i, "uri": uri, "year": year},
+    )
+```
+
+真实场景里这类节点可能是十万、百万级。没有索引时，`WHERE n.uri CONTAINS '数据集'` 只能逐行扫描。
+
+## RANGE 索引：数值、日期、字符串前缀
+
+`RANGE` 索引覆盖等值、`IN`、有序比较（`<` `<=` `>` `>=`），键类型支持全部整数类型、`FLOAT`/`DOUBLE`，以及 `STRING`、`DATE`、`DATETIME`（[#1282](https://github.com/alibaba/neug/pull/1282), [#1294](https://github.com/alibaba/neug/pull/1294)）。底座是自研的 ART（自适应基数树），索引随 checkpoint 持久化、写入同步维护——重开数据库不用重建（[#1240](https://github.com/alibaba/neug/pull/1240)）。
+
+```python
+conn.execute("CREATE INDEX doc_year ON Doc USING RANGE (year)")
+print([list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.year >= 2025 AND n.year < 2026 "
+    "RETURN n.id ORDER BY n.id")])
+```
+
+输出：
+
+```text
+[[2], [3], [4]]
+```
+
+字符串前缀同样走索引：`STARTS WITH 'docs/2025/'` 被推导成有序边界（`uri >= 'docs/2025/' AND uri < 'docs/20250'` 这类前缀区间），范围扫描取候选，原谓词做残余过滤（[#1294](https://github.com/alibaba/neug/pull/1294)）：
+
+```python
+conn.execute("CREATE INDEX doc_uri ON Doc USING RANGE (uri)")
+print([list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.uri STARTS WITH 'docs/2025/' "
+    "RETURN n.id ORDER BY n.id")])
+```
+
+输出：
+
+```text
+[[2], [3]]
+```
+
+### 参数化前缀：边界跟着参数走
+
+这一版专门解决了一个 prepared statement 场景的坑：`STARTS WITH $prefix` 以前即使建了索引也只能全表扫描。现在它同样走索引，而且边界是**每次执行时按当前参数值重新推导**的——缓存的计划不会固化第一次传入的参数（[#1307](https://github.com/alibaba/neug/pull/1307)）：
+
+```python
+q = "MATCH (n:Doc) WHERE n.uri STARTS WITH $prefix RETURN n.id ORDER BY n.id"
+print("prefix='docs/2024/':", [list(r) for r in conn.execute(q, parameters={"prefix": "docs/2024/"})])
+print("prefix='imgs/':", [list(r) for r in conn.execute(q, parameters={"prefix": "imgs/"})])
+```
+
+输出：
+
+```text
+prefix='docs/2024/': [[0], [1]]
+prefix='imgs/': [[4]]
+```
+
+同一条缓存查询，换个参数就换个结果。
+
+## TEXT 索引：Unicode 子串匹配，不装扩展
+
+`TEXT` 在单个字符串属性上建 Unicode n-gram 索引，直接加速 Cypher 原生的 `=`、`IN`、`STARTS WITH`、`ENDS WITH`、`CONTAINS`，**不需要安装 FTS 扩展**（[#1310](https://github.com/alibaba/neug/pull/1310)）。它和 FTS 定位不同：FTS 是分词后的全文检索；TEXT 加速的是字符串谓词本身，结果和全表扫描**完全一致**——只是快。
+
+```python
+conn.execute("CREATE INDEX doc_text ON Doc USING TEXT (uri)")
+print("CONTAINS '数据集':", [list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.uri CONTAINS '数据集' RETURN n.id ORDER BY n.id")])
+print("ENDS WITH '.pdf':", [list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.uri ENDS WITH '.pdf' RETURN n.id ORDER BY n.id")])
+```
+
+输出：
+
+```text
+CONTAINS '数据集': [[1], [2]]
+ENDS WITH '.pdf': [[0], [2], [7]]
+```
+
+原理一句话：字符串切成重叠的 Unicode n-gram 存进 ART（默认 `ngram_size = 3`），查询时对各 gram 的倒排链求交得候选，再**逐个候选回验原谓词**。回验保证语义正确——`abcXbcd` 含有 `abcd` 的全部三元组，但不包含连续子串 `abcd`，会被剔掉：
+
+```python
+print([list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.uri CONTAINS 'abcd' RETURN n.id ORDER BY n.id")])
+```
+
+输出（只有 id=5 的 `abcd.txt`，id=6 的 `abcXbcd.txt` 不会误配）：
+
+```text
+[[5]]
+```
+
+中文按 Unicode 码点切分，`CONTAINS '数据集'` 同样受益；非法 UTF-8 的值有保留倒排兜底，不会凭空消失。
+
+### 实测数字
+
+10 万条合成路径（Apple M3 Pro，warm cache，31 次执行取中位数，来自 [#1310](https://github.com/alibaba/neug/pull/1310) 实测）：
+
+| 谓词 | 命中数 | 无索引 | 有索引 | 加速 |
+|---|---:|---:|---:|---:|
+| `CONTAINS 'abcd'` | 100 | 18.91 ms | 0.080 ms（TEXT） | ~236× |
+| `ENDS WITH '.pdf'` | 1000 | 18.73 ms | 0.326 ms（TEXT） | ~57× |
+| `STARTS WITH 't42/'` | 1000 | 18.75 ms | 0.359 ms（RANGE） | ~52× |
+| `CONTAINS '数据集'` | 1000 | 18.68 ms | 0.316 ms（TEXT） | ~59× |
+
+边界也说清楚：**短模式**（短于 `ngram_size`）和**命中率极高的常见模式**（如 99% 的行都有的 `.txt` 后缀）没有收益，会回退扫描。建索引有成本：10 万节点上 RANGE 约 78 ms，TEXT 约 1.1 s——TEXT 更适合读多写少、模式多样的场景。同一属性上两个索引共存时，`=`/`IN`/`STARTS WITH` 优先选 RANGE，`ENDS WITH`/`CONTAINS` 优先选 TEXT。
+
+## 预算兜底：索引不会悄悄少给结果
+
+索引扫描有候选预算 `scan_threshold`（默认 10000，随索引元数据持久化）。候选超预算时，引擎**丢弃部分结果、带完整谓词回退全表扫描**——宁可慢，不可错（[#1297](https://github.com/alibaba/neug/pull/1297)）。把预算调到 2 验证：
+
+```python
+conn.execute("DROP INDEX doc_year")
+conn.execute("CREATE INDEX doc_year_tiny ON Doc USING RANGE (year) WITH (scan_threshold = 2)")
+print([list(r) for r in conn.execute(
+    "MATCH (n:Doc) WHERE n.year >= 2024 RETURN n.id ORDER BY n.id")])
+```
+
+8 条全部命中、远超预算，结果依然完整：
+
+```text
+[[0], [1], [2], [3], [4], [5], [6], [7]]
+```
+
+配套的性能打磨还有两处：常量 `IN` 查询不再每行重复构建集合（[#1304](https://github.com/alibaba/neug/pull/1304)）；索引候选的收集路径更精简，1–5% 命中率区间延迟再降 44–58%（[#1306](https://github.com/alibaba/neug/pull/1306)）。用 PROFILE 能直接看到走的索引算子（`RangeIndexScanOpr` / `TextIndexScanOpr`）：
+
+```python
+res = conn.execute("PROFILE MATCH (n:Doc) WHERE n.uri CONTAINS '数据集' RETURN n.id")
+print(res.get_profile_text())
+```
+
+## 没有索引？扫描本身也快了
+
+不是每个属性都值得建索引。这一版无索引的扫描也全面提速：参数化谓词、`$value = n.uri` 这种反序写法、字符串谓词、大列表 `IN`，都走上了快路径（[#1314](https://github.com/alibaba/neug/pull/1314)）。10 万行无索引实测（单线程，中位数）：
+
+| 谓词 | 之前 | v0.4.1 |
+|---|---:|---:|
+| `$value = n.uri`（反序等值） | 11.15 ms | 0.237 ms |
+| `n.uri STARTS WITH $value` | 14.93 ms | 0.237 ms |
+| `n.uri CONTAINS $value` | 15.49 ms | 0.430 ms |
+| `INT64 IN` 64 元素参数列表 | 22.38 ms | 0.224 ms |
+
+合起来的口径：**建索引，数量级加速；不建索引，也有数倍到百倍的改善**。查询语义不变。
+
+---
+
+## 同一版里，NeuG 装进了手机
+
+### Android / iOS + Flutter
+
+NeuG Lite 完成了四个移动端目标的交叉编译（[#1296](https://github.com/alibaba/neug/pull/1296)）：Android ARM64/x86_64（API 24+）、iOS ARM64 真机与模拟器（iOS 15+）。全文检索（FTS）和图算法（GDS）**静态编进移动端库**，手机上不需要动态加载扩展。Dart SDK、Flutter 示例和集成测试维护在 [neug-ai/neug-dart](https://github.com/neug-ai/neug-dart)，CI 在模拟器和仿真器上真实跑：重开数据库、中文全文检索、BFS、事务回滚。
+
+Flutter 应用里用起来是这样（Dart 3.10+ / Flutter 3.38+，示例来自 SDK 仓库 README）：
+
+```dart
+import 'package:neug/neug.dart';
+
+Future<void> readExample(String appDatabaseDirectory) async {
+  final db = await NeugDatabase.open(appDatabaseDirectory);
+  try {
+    final result = await db.query(
+      r"RETURN CAST($id, 'INT64');",
+      parameters: {'id': 42},
+    );
+    print(result.rows); // [[42]]
+  } finally {
+    await db.close();
+  }
+}
+```
+
+`query()` 读写通用，`transaction()` 成功提交、抛异常回滚，数据库操作跑在后台 isolate 不卡 UI。SDK 仓库的 Flutter 示例写入两条照片描述、重开数据库后展示（README 记录的运行输出）：
+
+```text
+灯塔: 海边有一座红色灯塔
+BFS: 0, 1
+```
+
+这意味着一类新的应用形态：**端侧知识图谱**——照片语义检索、离线文档问答、设备上的关系推理，数据不出手机。
+
+### Rust：cargo add neug
+
+Rust crate `neug` 正式上架 crates.io（[#1271](https://github.com/alibaba/neug/pull/1271), [#1298](https://github.com/alibaba/neug/pull/1298)）：同步安全的嵌入式 API，本地连接、参数化 Cypher、事务、类型化结果读取。Rust 1.85+，默认自动下载**版本匹配**的预编译 Lite C SDK 并校验 SHA-256，无需本地编译 C++：
+
+```rust
+use neug::{Database, Params, Result};
+
+fn main() -> Result<()> {
+    let mut db = Database::temporary()?;
+    {
+        let mut connection = db.connect()?;
+        let mut params = Params::new();
+        params.insert("answer", 42_i64);
+        let result = connection.query_with("RETURN CAST($answer, 'INT64')", &params)?;
+        assert_eq!(result.row(0)?.get::<i64>(0)?, 42);
+    }
+    db.close()
+}
+```
+
+（示例来自 neug-rust 仓库 `examples/basic.rs`。）`Database::open` 打开持久化库，`Connection::transaction` 自动提交/回滚，`NEUG_C_API_DIR` 可指向本地 SDK。v0.4.1 是 crate 与 SDK 版本对齐发布的第一个版本——`cargo add neug` 下载到的就是匹配版本的 SDK。
+
+### Node.js 与 C SDK
+
+Node.js 用户照旧：`npm install @neug-ai/neug`（Node.js ≥ 20），包名、平台支持、Worker 共享数据库的用法都不变。C/C++ 用户这一版拿到更完整的 C API，发布产物里也新增了含扩展的 full C SDK（[#1272](https://github.com/alibaba/neug/pull/1272), [#1300](https://github.com/alibaba/neug/pull/1300)）。各语言 SDK 发布前都会对着同版本 core 构建验证，发布后还会用真实安装链路再验一遍（[#1313](https://github.com/alibaba/neug/pull/1313)）。
+
+## 顺带一提
+
+- `DATETIME` 成为公开类型，提供 `datetime(string)` 构造器，`TIMESTAMP` 别名兼容（[#1278](https://github.com/alibaba/neug/pull/1278)）；DATE cast 归一化到 UTC 日历日，重复 cast 幂等（[#1303](https://github.com/alibaba/neug/pull/1303)）。
+- `WITH ... WHERE ... AND EXISTS {...}` 现在能正常返回结果（[#1285](https://github.com/alibaba/neug/pull/1285)）。
+- 新增 `CALL DB_VERSION()`：返回 `engine_version` 与 `max_data_version`，过新的 checkpoint 明确拒绝并提示升级（[#1275](https://github.com/alibaba/neug/pull/1275)）。
+- Java 事务暴露过期时间 `Transaction.getExpiresAt()`，过期事务抛 `TransactionExpiredException`（[#1279](https://github.com/alibaba/neug/pull/1279)）。
+- 多进程并发只读打开不再互相干扰（[#1287](https://github.com/alibaba/neug/pull/1287)）；批量 COPY 导入更快（[#1288](https://github.com/alibaba/neug/pull/1288)）。
+- 文档站新增平台安装选择器（语言 × OS，[#1270](https://github.com/alibaba/neug/pull/1270)）；Windows ARM64 预编译包需 Python ≥ 3.11 的 ARM64 构建（[#1280](https://github.com/alibaba/neug/pull/1280)）。
+
+## 上手试试
+
+```bash
+pip install neug --upgrade        # Python
+npm install @neug-ai/neug         # Node.js（≥ 20）
+cargo add neug                    # Rust（≥ 1.85）
+```
+
+RANGE 与 TEXT 都是原生索引，不需要 INSTALL 任何扩展，升级后直接建索引即可。Flutter/Dart 与 C SDK 见文档站安装选择器。完整变更清单（33 个 PR）见 GitHub Release。
