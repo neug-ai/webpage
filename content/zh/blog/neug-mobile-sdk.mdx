@@ -1,0 +1,124 @@
+---
+title: 谁和谁同框了？用 NeuG 在手机相册里找照片
+description: 翻相册找一张老照片，最难想起来的往往是拍摄日期。倒是一些细节记得很清楚，比如照片里的人穿了什么、当时跟谁坐在一起，或者远处的山映在了水里。
+date: '2026-12-25'
+author: NeuG Team
+category: engineering
+tags:
+  - NeuG
+  - engineering
+  - full-text search
+  - Cypher
+  - graph database
+translationKey: neug-mobile-sdk
+draft: false
+aliases: []
+cover: /images/blog/neug-mobile-sdk/banner_zh.png
+locale: zh
+---
+![文章封面](/images/blog/neug-mobile-sdk/banner_zh.png)
+
+翻相册找一张老照片，最难想起来的往往是拍摄日期。倒是一些细节记得很清楚，比如照片里的人穿了什么、当时跟谁坐在一起，或者远处的山映在了水里。
+
+我们在开源相册 [Aves](https://github.com/deckerst/aves) 的基础上开发了 [NeuG Gallery](https://github.com/neug-ai/neug-gallery)。我们用它找了三张照片，手头的线索各不相同。
+
+## 乔丹在华盛顿的那张照片
+
+想找一张迈克尔·乔丹穿西装的照片。光搜“乔丹”，得翻过不少他在球场上的照片。好在还记得，那张照片是在华盛顿拍的。
+
+问相册助手“帮我找找乔丹在华盛顿拍的照片”，很快就看到了那件深色西装。点开原图，地点栏写着“美国，哥伦比亚特区，华盛顿”。这是乔丹在白宫参加授勋仪式时拍的。
+
+![相册打开乔丹的白宫活动照，画面上方显示华盛顿。](/images/blog/neug-mobile-sdk/zh/jordan-washington.png)
+
+*图 1　乔丹在白宫出席授勋仪式。摄影：Pete Souza，公有领域。*
+
+## 黄仁勋和马斯克的合影
+
+再找一张峰会现场的照片。这回记得黄仁勋和马斯克都在场，想不起是哪场峰会了。
+
+分别搜两个人的名字，还得对照两批照片，挑出两人都在的那几张。这次我们直接问相册助手：“哪些照片里同时有黄仁勋和马斯克？”
+
+相册找到了 6 张，其中就有我们要找的这张。两人坐在观众席前排，中间还隔着一位来宾。
+
+![华盛顿峰会观众席，马斯克和黄仁勋出现在同一张照片里。](/images/blog/neug-mobile-sdk/zh/summit-pair.png)
+
+*图 2　马斯克和黄仁勋同坐在峰会观众席前排。摄影：Daniel Torok / The White House，公有领域。*
+
+## 在照片描述里搜“倒影”
+
+换一张风景照。画面里没有人，湖的名字也记不清了，只记得湖面上有一座雪山的倒影。
+
+打开相册里的“搜索照片描述”，输入“倒影”。相册找到了两张照片，缩略图旁边还列出了各自的描述。
+
+![搜索倒影，结果页显示梦莲湖和河口湖两张风景照，以及各自命中的描述。](/images/blog/neug-mobile-sdk/zh/reflection-results.png)
+
+*图 3　缩略图旁边显示了包含“倒影”的原句。*
+
+第一张的描述写着“加拿大梦莲湖水面上有雪山的倒影”。点开一看，群山和松林几乎铺满了整个湖面。
+
+![加拿大梦莲湖，雪山和松林映在湖面上。](/images/blog/neug-mobile-sdk/zh/moraine-lake.png)
+
+*图 4　梦莲湖。摄影：Gorgo，公有领域。*
+
+第二张写着“从河口湖看富士山，水面上可以看到山峰的倒影”。看到这座独立的山峰，才想起来要找的是在日本拍的那张。
+
+![从日本河口湖望向富士山，山峰映在湖水里。](/images/blog/neug-mobile-sdk/zh/lake-kawaguchi.png)
+
+*图 5　河口湖。摄影：lumoplank，CC0。*
+
+还可以试试搜“勋章”。开头那张白宫活动照又出现了，旁边的描述写着“乔丹在白宫获颁总统自由勋章”。
+
+## 相册如何用 NeuG 把这些线索连起来
+
+第一次搜的是“乔丹”和“华盛顿”，第二次搜的是“勋章”。两次搜索为什么都能打开白宫那张照片？
+
+手机的系统相册为每张照片分配了一个标识。NeuG Gallery 把这个标识存进图数据库 NeuG，把人脸、标签和描述都关联到同一条照片记录上。两次搜索沿着不同的线索找到了同一个标识，相册就能凭它取回同一张原图。
+
+NeuG Gallery 用 Flutter 开发。为了让 Android 和 iOS 共用一套数据库操作代码，我们为 NeuG 开发了 [Dart SDK](https://github.com/neug-ai/neug-dart)。应用通过 SDK 写入数据、执行查询。SDK 再通过公共 C 接口调用随应用安装的轻量版引擎 NeuG Lite，无需另行部署数据库服务。
+
+### 照片、人脸和人物之间的关系
+
+相册先检测照片里的人脸，再把相似的人脸归到一组。假设相册在十张照片里都认出了乔丹，就会有十条人脸记录。用户只要给这一组标一次姓名，就能按名字找到这十张照片。
+
+在 NeuG 里，照片、人脸和人物是三类不同的记录，图数据库把这些记录称为“节点”。同一个人可以出现在多张照片里，一张照片也可以和多个人关联。以那张峰会照为例，沿着两张不同的人脸，就能找到对应的两个人。
+
+- 峰会照 → 前排的一张人脸 → 黄仁勋
+- 峰会照 → 前排的另一张人脸 → 马斯克
+
+相册用图查询语言 Cypher 读出这些关系。下面这条查询来自 [NeuG Gallery 的人物筛选代码](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/lib/model/explore/photo_search_repository.dart#L94-L141)。`HAS_FACE` 表示照片里有哪张脸，`IDENTIFIES` 表示这张脸属于谁。
+
+```cypher
+MATCH (photo:Photo)-[:HAS_FACE]->(face:Face)
+      -[:IDENTIFIES]->(person:Person)
+RETURN photo.uri, person.id, person.name
+```
+
+NeuG 返回的每一行都包含照片标识、人物编号和姓名。拿峰会照来说，黄仁勋和马斯克各占一行，两行的照片标识相同。应用把同一张照片里的人名放在一起，只保留名单里同时有黄仁勋和马斯克的照片。
+
+查乔丹在华盛顿的照片时，相册也会用到这份人物名单。应用先挑出有乔丹的照片，再查看这些照片的拍摄地址，留下在华盛顿拍摄的那几张。
+
+### 照片描述的全文检索
+
+梦莲湖和河口湖的照片各自关联了一段文字描述。相册调用 NeuG 的全文检索扩展（FTS），[为这些描述建立索引](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/lib/model/explore/photo_labels.dart#L30-L46)。建索引时，NeuG 用结巴分词把中文句子切成词，再记下每个词出现在哪些描述里。
+
+输入“倒影”时，NeuG 从索引里查到两条描述，应用根据照片标识把对应的缩略图和原句一起显示出来。这里检索的是文字。如果另一张照片也拍到了倒影，描述却只写了“湖边的雪山”，搜“倒影”就找不到它。
+
+### 标签和描述如何一起保存
+
+给梦莲湖的照片加上“雪山”标签，再补一句带有“倒影”的描述，用户只点一次“保存”。这一次操作要写入标签、描述，以及它们与照片的关系。
+
+[相册的保存代码](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/lib/model/explore/photo_labels.dart#L62-L74)通过 Dart SDK 把这些写入放在同一个事务里。所有写入都成功，修改才会生效。如果中途出错，数据库会撤销这次修改，标签和描述都会保持原样。
+
+## 用自己的照片试一试
+
+[NeuG Gallery 的源码和运行说明](https://github.com/neug-ai/neug-gallery)已经公开。选一张双人合影，再给合影里的两个人各选一张单人照。让相册扫描人脸，给两个人分别命名，然后在“探索”里点筛选按钮，用逗号隔开这两个名字。三张照片里，应该只剩那张合影。
+
+再给这张合影写一句“周末和朋友一起爬山”，打开“搜索照片描述”，输入“爬山”，就能从另一条线索找回它。
+
+[iOS 集成测试](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/test_driver/ios_gallery.dart#L40-L72)也会做类似的检查。它先找出两个人各自的相册里共有的照片，再逐张核对同框搜索的结果，确保没有多选或漏选。
+
+这两种搜索都在手机上完成，无需配置模型密钥。使用前面演示的相册助手进行联网问答，则需要另行配置模型服务。
+
+如果只想验证数据库能否在手机上运行，可以从 [Dart SDK 自带的 Flutter 示例](https://github.com/neug-ai/neug-dart/blob/main/example/mobile_smoke.dart) 开始。示例自带两条照片描述，无需授权访问手机相册。它会写入数据，关闭并重新打开数据库，再搜“灯塔”。屏幕上出现“海边有一座红色灯塔”，就说明数据库重新打开后，之前保存的数据和全文索引都能继续使用。
+
+[查看 Android 和 iOS 接入指南](https://neug.io/zh/docs/reference/dart_api/index/) · [前往 NeuG v0.4.1 发布页下载移动端 SDK](https://github.com/alibaba/neug/releases/tag/v0.4.1)

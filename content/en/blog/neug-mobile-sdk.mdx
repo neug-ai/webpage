@@ -1,0 +1,127 @@
+---
+title: Who’s in the Same Photo? Search Your Photos with NeuG
+description: >-
+  The hardest thing to remember about an old photo is often when you took it.
+  Other details stay with you, like what someone wore, who sat next to them, or
+  the reflection of distant mountains in the water.
+date: '2026-12-25'
+author: NeuG Team
+category: engineering
+tags:
+  - NeuG
+  - engineering
+  - full-text search
+  - Cypher
+  - graph database
+translationKey: neug-mobile-sdk
+draft: false
+aliases: []
+cover: /images/blog/neug-mobile-sdk/banner_en.png
+locale: en
+---
+![Article cover](/images/blog/neug-mobile-sdk/banner_en.png)
+
+The hardest thing to remember about an old photo is often when you took it. Other details stay with you, like what someone wore, who sat next to them, or the reflection of distant mountains in the water.
+
+We built [NeuG Gallery](https://github.com/neug-ai/neug-gallery) on top of [Aves](https://github.com/deckerst/aves), an open-source photo gallery. We used it to find three photos, starting with a different clue each time.
+
+## Michael Jordan in Washington, D.C.
+
+We were looking for a photo of Michael Jordan in a suit. Searching for “Jordan” alone meant scrolling past a lot of basketball photos. Luckily, we remembered that the photo was taken in Washington, D.C.
+
+We asked the gallery assistant, “Can you find photos of Jordan in Washington, D.C.?” The dark suit caught our eye right away. We opened the photo and checked the location field. It read “Washington, District of Columbia, United States.” The photo showed Jordan at a medal ceremony at the White House.
+
+![The gallery displays a photo of Jordan at the White House, with Washington shown at the top.](/images/blog/neug-mobile-sdk/jordan-washington.png)
+
+*Figure 1. Michael Jordan at the White House medal ceremony. Photo by Pete Souza, public domain.*
+
+## Jensen Huang and Elon Musk at a summit
+
+Next, we wanted a photo from a summit. We remembered that Jensen Huang and Elon Musk were both there, but we couldn’t recall which summit it was.
+
+If we searched for each name separately, we’d have to compare two sets of photos to see which ones appeared in both. Instead, we asked the gallery assistant, “Which photos show Jensen Huang and Elon Musk together?”
+
+The gallery found six photos. In the one we were looking for, the two men were sitting in the front row with one guest between them.
+
+![Elon Musk and Jensen Huang in the audience at a summit in Washington, D.C.](/images/blog/neug-mobile-sdk/summit-pair.png)
+
+*Figure 2. Elon Musk and Jensen Huang in the front row at the summit. Photo by Daniel Torok / The White House, public domain.*
+
+## Searching photo descriptions for “reflection”
+
+The third photo was a landscape. There was no one in the picture, and we’d forgotten the name of the lake. All we remembered was the reflection of a snowcapped mountain in the water.
+
+We opened “Search photo descriptions” and entered “倒影” (“reflection”). The gallery returned two photos and displayed each description next to its thumbnail.
+
+![Search results for 倒影 show Moraine Lake and Lake Kawaguchi alongside the matching descriptions.](/images/blog/neug-mobile-sdk/reflection-results.png)
+
+*Figure 3. Each thumbnail appears next to the sentence containing “倒影” (“reflection”).*
+
+The first description read, “Snowcapped mountains are reflected in the waters of Moraine Lake in Canada.” We opened the photo and saw the mountains and pine trees reflected across almost the entire lake.
+
+![Snowcapped mountains and pine trees reflected in Moraine Lake, Canada.](/images/blog/neug-mobile-sdk/moraine-lake.png)
+
+*Figure 4. Moraine Lake. Photo by Gorgo, public domain.*
+
+The second read, “From Lake Kawaguchi, you can see Mount Fuji and its reflection in the water.” As soon as we saw that lone peak, we remembered we’d been looking for the photo taken in Japan.
+
+![Mount Fuji and its reflection as seen from Lake Kawaguchi, Japan.](/images/blog/neug-mobile-sdk/lake-kawaguchi.png)
+
+*Figure 5. Lake Kawaguchi. Photo by lumoplank, CC0.*
+
+We tried another search for “勋章” (“medal”). The White House photo turned up again, this time alongside the description “Jordan receives the Presidential Medal of Freedom at the White House.”
+
+## How NeuG Gallery connects the clues
+
+We found the White House photo once by searching for “Jordan” and “Washington, D.C.” and again by searching for “medal.” How did both searches lead us to the same photo?
+
+The phone’s photo library assigns each photo an identifier. NeuG Gallery stores that identifier in NeuG, a graph database, and links faces, tags, and descriptions to the same photo record. Both searches return the same identifier, which the app uses to retrieve the original photo from the library.
+
+We built NeuG Gallery with Flutter. To share the database code across Android and iOS, we developed a [Dart SDK](https://github.com/neug-ai/neug-dart) for NeuG. The app uses the SDK to write data and run queries. The SDK calls NeuG Lite, a lightweight engine bundled with the app, through NeuG’s public C API. There’s no separate database service to deploy.
+
+### How photos, faces, and people are connected
+
+The gallery detects faces in photos and groups similar faces together. If the gallery recognizes Jordan in ten photos, it creates ten face records. Once you give that group a name, you can find all ten photos by searching for his name.
+
+NeuG stores photos, faces, and people as three types of records called nodes. One person can appear in many photos, and a single photo can show several people. In the summit photo, we can follow two different faces to the people they belong to.
+
+- Summit photo → a face in the front row → Jensen Huang
+- Summit photo → another face in the front row → Elon Musk
+
+The gallery reads these relationships using Cypher, a graph query language. This query comes from [NeuG Gallery’s people filter](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/lib/model/explore/photo_search_repository.dart#L94-L141). `HAS_FACE` connects a photo to a face in it, and `IDENTIFIES` connects that face to a person.
+
+```cypher
+MATCH (photo:Photo)-[:HAS_FACE]->(face:Face)
+      -[:IDENTIFIES]->(person:Person)
+RETURN photo.uri, person.id, person.name
+```
+
+Each row that NeuG returns contains a photo identifier, a person ID, and a name. For the summit photo, Huang and Musk each have a row with the same photo identifier. The app groups the names by photo and keeps only the photos whose lists include both Huang and Musk.
+
+The gallery uses the same lists to find photos of Jordan in Washington, D.C. It first selects photos that include Jordan, then checks their location data and keeps the ones taken in Washington, D.C.
+
+### Full-text search across photo descriptions
+
+The Moraine Lake and Lake Kawaguchi photos each have a description. The app uses NeuG’s full-text search extension (FTS) to [index these descriptions](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/lib/model/explore/photo_labels.dart#L30-L46). NeuG uses Jieba to split Chinese sentences into words and records which descriptions contain each word.
+
+When you enter “倒影” (“reflection”), NeuG finds two descriptions in the index. The app uses their photo identifiers to display the thumbnails alongside the matching sentences. The search works on the text. A photo might show a reflection, but if its description only says “a snowcapped mountain by a lake,” searching for “reflection” won’t find it.
+
+### Saving tags and descriptions together
+
+Suppose you tag the Moraine Lake photo with “snowcapped mountains” and add a description that mentions a reflection. You tap Save once. The app needs to save the tag, the description, and the links from both to the photo.
+
+[The gallery’s save function](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/lib/model/explore/photo_labels.dart#L62-L74) uses the Dart SDK to group these writes in a single transaction. The changes take effect only when all the writes succeed. If anything goes wrong, the database rolls back the changes, leaving both the tag and the description as they were.
+
+## Try it with your own photos
+
+[NeuG Gallery’s source code and setup instructions](https://github.com/neug-ai/neug-gallery) are public. Pick a photo of two people together and a solo photo of each person. Let the gallery scan for faces and give each person a name. In Explore, tap the filter button and enter the two names separated by a comma. Of the three photos, only the one of them together should remain.
+
+Now give that photo the description “周末和朋友一起爬山” (“Hiking with friends over the weekend”). Open “Search photo descriptions” and enter “爬山” (“hiking”) to find the same photo using a different clue.
+
+The [iOS integration test](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/test_driver/ios_gallery.dart#L40-L72) runs a similar check. It first finds the photos that appear in both people’s albums, then compares them with the results of the two-person search, photo by photo, to check for extra or missing photos.
+
+Both searches run on the phone without a model API key. To ask questions through the online gallery assistant shown earlier, you’ll need to configure a model service separately.
+
+To check that NeuG runs on your phone, try the [Flutter example included with the Dart SDK](https://github.com/neug-ai/neug-dart/blob/main/example/mobile_smoke.dart). It comes with two photo descriptions and needs no access to your photo library. It writes the data, closes and reopens the database, then searches for “灯塔” (“lighthouse”). If you see “海边有一座红色灯塔” (“There’s a red lighthouse by the sea”), both the saved data and the full-text index are still available after reopening the database.
+
+[Read the Android and iOS integration guide](https://neug.io/docs/reference/dart_api/index/) · [Download the mobile SDK from the NeuG v0.4.1 release](https://github.com/alibaba/neug/releases/tag/v0.4.1)

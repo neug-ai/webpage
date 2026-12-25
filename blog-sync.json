@@ -170,6 +170,31 @@
         "banner_en.png",
         "banner_zh.png"
       ]
+    },
+    "neug-mobile-sdk": {
+      "siteSlug": "neug-mobile-sdk",
+      "commit": "5d10f20c4b682248b28c768a7959ece7fab3e7c1",
+      "sourceHash": "14f62c17596945763fd067b713819d7c0fda196c5f21952e79a78b06457ad096",
+      "chineseSourceFile": "mother.md",
+      "chineseSourceHash": "18c9afe7aebbb856ac41390dcd12a960a5d4409f4d043c591f5cc728aad9761b",
+      "fingerprint": "a8555edc6234d0adbf5b2a5109980d83feb89f9336661a439bf99fb524459c1e",
+      "syncSchemaVersion": "3",
+      "date": "2026-12-25",
+      "syncedAt": "2026-12-25T10:13:36.353Z",
+      "assets": [
+        "banner_en.png",
+        "banner_zh.png",
+        "jordan-washington.png",
+        "lake-kawaguchi.png",
+        "moraine-lake.png",
+        "reflection-results.png",
+        "summit-pair.png",
+        "zh/jordan-washington.png",
+        "zh/lake-kawaguchi.png",
+        "zh/moraine-lake.png",
+        "zh/reflection-results.png",
+        "zh/summit-pair.png"
+      ]
     }
   }
 }
