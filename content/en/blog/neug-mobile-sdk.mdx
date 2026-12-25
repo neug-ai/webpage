@@ -1,0 +1,67 @@
+---
+title: Embedded graph queries on Android and iOS with NeuG
+description: >-
+  Which photos show two people together? Can you find a particular landscape if
+  all you remember is a reflection in a lake? We built NeuG Gallery on top of
+  Aves, an open-source Android gallery, to explore these questions. The app uses
+  the...
+date: '2026-12-25'
+author: NeuG Team
+category: engineering
+tags:
+  - NeuG
+  - engineering
+  - full-text search
+  - Cypher
+  - GDS
+translationKey: neug-mobile-sdk
+draft: false
+aliases: []
+cover: ''
+locale: en
+---
+Which photos show two people together? Can you find a particular landscape if all you remember is a reflection in a lake? We built [NeuG Gallery](https://github.com/neug-ai/neug-gallery) on top of [Aves](https://github.com/deckerst/aves), an open-source Android gallery, to explore these questions. The app uses the [NeuG Dart SDK](https://github.com/neug-ai/neug-dart) to run graph queries on Android and iOS.
+
+## Three ways to find a photo
+
+We wanted a photo of Michael Jordan in a suit. Searching for Jordan alone brought up plenty of basketball shots. We also remembered that the event took place in Washington, D.C. Adding the location brought us to a photo of Jordan receiving the Presidential Medal of Freedom at the White House.
+
+For a summit photo, we remembered who was in the audience. We asked which photos showed both Jensen Huang and Elon Musk. Six photos in our library matched. In the one we wanted, the two were sitting in the front row with another guest between them.
+
+For the landscape, all we could remember was a snowy peak reflected in water. We searched the captions for `倒影` (reflection). Two photos came up, each with the matching sentence beside its thumbnail. One showed the mountains reflected in Moraine Lake in Canada. The other showed Mount Fuji reflected in Lake Kawaguchi in Japan. The shape of Mount Fuji gave it away.
+
+Searching the captions for `勋章` (medal) brought up the White House photo again. How did two different searches lead to the same picture?
+
+## How the gallery uses NeuG
+
+The originals stay in the system photo library. NeuG Gallery stores each photo's identifier in NeuG and links it to faces, tags, and captions. The app uses the same identifier to open the original whether the match came from a person's name or a word in a caption.
+
+The app groups similar faces on the device. Once you name a group, the gallery can associate that name with every photo in the group. The [people and location filter](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/lib/model/explore/photo_search_repository.dart#L94-L141) uses this Cypher query to follow the links from each photo to the people in it.
+
+```cypher
+MATCH (photo:Photo)-[:HAS_FACE]->(face:Face)
+      -[:IDENTIFIES]->(person:Person)
+RETURN photo.uri, person.id, person.name
+```
+
+For the summit photo, the query returns separate rows for Huang and Musk with the same photo identifier. The app groups names by identifier and keeps a photo only if every requested name appears in its group. For the Jordan search, it also checks each candidate's address.
+
+The [caption search](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/lib/model/explore/photo_labels.dart#L30-L46) uses NeuG's full-text search extension (FTS). The Jieba tokenizer splits Chinese captions into words. A photo of a reflection can be missed if its caption mentions only a snowy mountain. When you edit a caption and its tags together, the app [saves them in one transaction](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/lib/model/explore/photo_labels.dart#L62-L74). If a write fails, both keep their previous values.
+
+## Try it with your own photos
+
+Follow the [NeuG Gallery setup instructions](https://github.com/neug-ai/neug-gallery#set-up-the-project). Select a photo of two people together and a separate portrait of each person. Scan faces, name both people, and enter their names in the Explore filter. Only the group photo should match. Give it the caption `Hiking with friends on the weekend`, then search the captions for `hiking` to find the same photo again.
+
+The [iOS integration test](https://github.com/neug-ai/neug-gallery/blob/213133db903930df705e1f8b5a00f6486bf97a11/test_driver/ios_gallery.dart#L40-L72) compares the result of the two-person search with the exact set of photos that appear in both individual albums. It also checks that a caption remains searchable after the database reopens.
+
+Both the people filter and caption search run locally without a model API key. Online chat with the gallery assistant requires a separate model service.
+
+## What the mobile SDK provides
+
+The SDK calls NeuG Lite through its public C API. The database runs inside the app, so there is no separate database server to deploy. A Flutter app can open a database in a writable directory, run parameterized Cypher queries, and group writes in a transaction. Committed data survives closing and reopening the database. Database operations run in a background Dart isolate so the UI can stay responsive.
+
+The same Dart code works with four native libraries. Android supports ARM64 and x86_64 on API 24 or later. iOS 15 or later uses separate ARM64 builds for iPhone and the iOS Simulator on Apple Silicon. Flutter selects the appropriate library at build time. The mobile libraries include full-text search and graph algorithms. The current NeuG Gallery Android build packages the ARM64 library only.
+
+Download [neug-dart-sdk-0.4.1-mobile.tar.gz](https://github.com/alibaba/neug/releases/download/v0.4.1/neug-dart-sdk-0.4.1-mobile.tar.gz) from the [NeuG v0.4.1 release](https://github.com/alibaba/neug/releases/tag/v0.4.1). The archive includes the Dart SDK, all four native libraries, setup instructions and a standalone Flutter example. To build from source, follow the [mobile quickstart](https://neug.io/docs/reference/dart_api/index/).
+
+The [standalone Flutter example](https://github.com/neug-ai/neug-dart/blob/main/example/mobile_smoke.dart) runs without NeuG Gallery or access to your photo library. It writes two photo captions and a relationship in a transaction, builds a Chinese full-text index, then closes and reopens the database. A search for `灯塔` (lighthouse) retrieves the matching caption. A breadth-first traversal returns distances of zero to the starting photo and one to its neighbor. The example has been verified on an Android emulator and an iPhone simulator.
